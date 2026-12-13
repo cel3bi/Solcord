@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import {Transform} from "node:stream";
 import {pipeline} from "node:stream/promises";
-import {execFileSync} from "node:child_process";
+import {execFileSync, spawnSync} from "node:child_process";
 import {MacInstaller, isMacLauncherBundle, macBundleHash, macHash, readMacPackage} from "../installer/macos/engine";
 import {createMacNativeAdapter} from "../installer/macos/native";
 
@@ -228,6 +228,33 @@ export function installLauncherAppModes(root: string): LauncherAppModes {
     return result;
 }
 
+/** Read-only facts about an unpacked app that failed its signature check, for the evidence report. */
+function launcherAppDiagnostics(app: string): Record<string, string> {
+    const commands: Record<string, [string, string[]]> = {
+        user: ["/usr/bin/id", ["-un"]],
+        bundle: ["/bin/ls", ["-lde@O", app]],
+        contents: ["/bin/ls", ["-le@O", path.join(app, "Contents")]],
+        macOS: ["/bin/ls", ["-le@O", path.join(app, "Contents", "MacOS")]],
+        attributes: ["/usr/bin/xattr", ["-l", app]],
+        appleDouble: ["/usr/bin/find", [app, "-name", "._*", "-print"]],
+        flagged: ["/usr/bin/find", [app, "-flags", "+uchg,schg,restricted", "-print"]],
+        unreadable: ["/usr/bin/find", [app, "!", "-perm", "-u+r", "-print"]],
+        unusualTypes: ["/usr/bin/find", [app, "!", "-type", "f", "!", "-type", "d", "!", "-type", "l", "-print"]],
+        links: ["/usr/bin/find", [app, "-type", "l", "-maxdepth", "5", "-exec", "/bin/ls", "-l", "{}", ";"]],
+        describe: ["/usr/bin/codesign", ["-dvvv", app]],
+        verify: ["/usr/bin/codesign", ["--verify", "--deep", "--strict", "--verbose=4", app]],
+        verifyShallow: ["/usr/bin/codesign", ["--verify", "--verbose=4", app]],
+        verifyExecutable: ["/usr/bin/codesign", ["--verify", "--verbose=4", path.join(app, "Contents", "MacOS", "Discord")]]
+    };
+    const result: Record<string, string> = {};
+    for (const [name, [file, args]] of Object.entries(commands)) {
+        const run = spawnSync(file, args, {encoding: "utf8", timeout: 60_000, maxBuffer: 4 * 1024 * 1024});
+        const text = `${run.stdout ?? ""}${run.stderr ?? ""}${run.error ? `\n${run.error.message}` : ""}`.trim();
+        result[name] = `exit ${run.status}: ${text.length > 3000 ? `${text.slice(0, 3000)}…` : text}`;
+    }
+    return result;
+}
+
 interface PackageReceipt {
     schemaVersion: number; preview: boolean; notarized: boolean; sourceCommit: string; version: string; candidateLabel: string;
     arch: MacArch; platform: string; stageOnly: boolean; manifestSha256: string;
@@ -256,7 +283,7 @@ export async function verifyOfficialMacPackage(outputInput: string, reportInput:
     const image = path.join(temporary, "Discord.dmg"), mount = path.join(temporary, "readonly-mount"), home = path.join(temporary, "disposable-home");
     fs.mkdirSync(mount); fs.mkdirSync(home); let mounted = false, mountAttempted = false, detached = false, failure: unknown;
     let downloaded: Awaited<ReturnType<typeof downloadOfficialMacDMG>> | undefined;
-    let host: (Awaited<ReturnType<typeof downloadOfficialMacHost>> & {topLevel?: string[]; modes?: LauncherAppModes;}) | undefined, layout: "app" | "launcher" | undefined;
+    let host: (Awaited<ReturnType<typeof downloadOfficialMacHost>> & {topLevel?: string[]; modes?: LauncherAppModes; diagnostics?: Record<string, string>;}) | undefined, layout: "app" | "launcher" | undefined;
     let originalPreserved = false, lifecycleVerified = false;
     const command = (file: string, args: string[], input?: string) => execFileSync(file, args, {encoding: "utf8", input, timeout: 240_000, maxBuffer: 4 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"]});
     const plistJSON = (text: string) => JSON.parse(command("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], text)) as {"system-entities"?: Array<{"mount-point"?: string;}>;};
@@ -276,7 +303,12 @@ export async function verifyOfficialMacPackage(outputInput: string, reportInput:
             const unpacked = await extractOfficialMacHost(packageFile, path.join(temporary, "launcher-app"));
             host = {...host, topLevel: unpacked.topLevel, modes: unpacked.modes}; source = unpacked.app;
         }
-        native.verifySource(source, "stable"); const original = macBundleHash(source);
+        try {native.verifySource(source, "stable");}
+        catch (error) {
+            if (host) host = {...host, diagnostics: launcherAppDiagnostics(source)};
+            throw error;
+        }
+        const original = macBundleHash(source);
         const profile = path.join(home, "Library", "Application Support", "discord", "profile-sentinel"), addons = path.join(home, "Library", "Application Support", "BetterDiscord", "plugins", "owner-sentinel");
         for (const file of [profile, addons]) {fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, "unchanged-private-fixture");}
         const installer = new MacInstaller(home, "stable", native);
