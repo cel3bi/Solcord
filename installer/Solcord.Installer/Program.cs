@@ -26,6 +26,7 @@ internal static class Program
         }
         if (args.Contains("--install", StringComparer.OrdinalIgnoreCase) || args.Contains("--update", StringComparer.OrdinalIgnoreCase)) return RunUpdate(args);
         if (args.Contains("--uninstall", StringComparer.OrdinalIgnoreCase) && args.Contains("--quiet", StringComparer.OrdinalIgnoreCase)) return RunQuietUninstall(args);
+        if (args.Contains("--heal", StringComparer.OrdinalIgnoreCase)) return RunHeal();
         InstallerStartup startup = args.Contains("--launch", StringComparer.OrdinalIgnoreCase) ? InstallerStartup.Heal
             : args.Contains("--uninstall", StringComparer.OrdinalIgnoreCase) ? InstallerStartup.Uninstall
             : InstallerStartup.Normal;
@@ -57,7 +58,7 @@ internal static class Program
         {
             if (engine.HasPendingRecovery()) return false;
             DiscordTarget? managed = engine.ManagedTarget();
-            if (managed is null) return false;
+            if (managed is null || engine.IsPhoenixSelected(managed.Channel)) return false;
             DiscordTarget? newest = engine.DetectTargets().FirstOrDefault(target => target.Channel == managed.Channel);
             if (newest is null || newest.Version != managed.Version) return false;
             engine.Launch(managed);
@@ -125,6 +126,43 @@ internal static class Program
     }
 
     /// <summary>
+    /// "--heal" runs at sign-in. Discord can install an update while it starts, and
+    /// that new version starts without Solcord; nothing inside Discord can fix it.
+    /// This quietly re-attaches the same Solcord package once Discord is closed.
+    /// It never closes Discord: while Discord runs it waits (checking once a minute,
+    /// for up to 12 hours), and if Discord starts mid-change the change rolls back.
+    /// </summary>
+    private static int RunHeal()
+    {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var registration = new SetupRegistration(local, roaming);
+        // The checks below read Solcord's records and Discord's folders only.
+        var probe = new InstallerEngine(registration.SetupDirectory, local, roaming);
+        DateTime deadline = DateTime.UtcNow.AddHours(12);
+        while (true)
+        {
+            if (!probe.NeedsReattachAfterDiscordUpdate()) {registration.AppendHealLog("nothing-to-do"); return 0;}
+            if (probe.RunningDiscordChannels().Count == 0) break;
+            if (DateTime.UtcNow > deadline) {registration.AppendHealLog("discord-still-running"); return 0;}
+            Thread.Sleep(TimeSpan.FromMinutes(1));
+        }
+        try
+        {
+            using EmbeddedInstallerBundle bundle = EmbeddedInstallerBundle.ExtractVerified();
+            var engine = new InstallerEngine(bundle.Root, local, roaming, null, null, _ => throw new InvalidOperationException("Discord started while Solcord was being turned back on; nothing was changed.")) {SetupExecutable = registration.SetupExecutable};
+            HealResult result = engine.HealAfterDiscordUpdate();
+            registration.AppendHealLog(result.ToString());
+            return 0;
+        }
+        catch (Exception error)
+        {
+            registration.AppendHealLog($"failed:{error.GetType().Name}");
+            return 1;
+        }
+    }
+
+    /// <summary>
     /// "--uninstall --quiet [--close-discord]": the Settings &gt; Apps quiet uninstall. Removes
     /// Solcord from its recorded Discord app plus Setup's own entries; user data stays.
     /// </summary>
@@ -176,7 +214,8 @@ internal static class InstallerSelfTest
         string roaming = Path.Combine(root, "roaming");
         string testRoot = $@"Software\Solcord.SelfTest\{Guid.NewGuid():N}";
         string testKey = $@"{testRoot}\Uninstall\Solcord";
-        var registration = new SetupRegistration(local, roaming, testKey);
+        string testRun = $@"{testRoot}\Run";
+        var registration = new SetupRegistration(local, roaming, testKey, testRun);
         ReleaseManifest manifest = new InstallerEngine(bundleRoot, local, roaming).LoadManifest();
         string download = Path.Combine(root, "Downloads", "SolcordInstaller.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(download)!);
@@ -192,6 +231,11 @@ internal static class InstallerSelfTest
                 if (key.GetValue("UninstallString") as string != $"\"{copy}\" --uninstall" || key.GetValue("QuietUninstallString") as string != $"\"{copy}\" --uninstall --quiet" || key.GetValue("DisplayVersion") as string != manifest.Version || key.GetValue("DisplayName") as string != "Solcord")
                     throw new InvalidDataException("setup-registration: the Settings > Apps entry has the wrong values");
             }
+            using (Microsoft.Win32.RegistryKey run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(testRun)!)
+            {
+                if (run.GetValue(SetupRegistration.RunValueName) as string != $"\"{copy}\" --heal")
+                    throw new InvalidDataException("setup-registration: the sign-in heal entry is missing or wrong");
+            }
             registration.Ensure(copy, manifest);
             if (File.ReadAllText(copy) != "setup-bytes") throw new InvalidDataException("setup-registration: running from the copy damaged it");
             // Uninstalling from the copy itself keeps the window usable: entries go now, the copy after exit.
@@ -204,6 +248,8 @@ internal static class InstallerSelfTest
             registration.Remove(download);
             if (File.Exists(copy) || File.Exists(registration.ShortcutPath) || registration.IsRegistered() || Directory.Exists(registration.SetupDirectory))
                 throw new InvalidDataException("setup-registration: uninstall left the Setup copy, shortcut, or apps entry");
+            using (Microsoft.Win32.RegistryKey? run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(testRun))
+                if (run?.GetValue(SetupRegistration.RunValueName) is not null) throw new InvalidDataException("setup-registration: uninstall left the sign-in heal entry");
             using (Microsoft.Win32.RegistryKey foreign = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(testKey)) foreign.SetValue("InstallLocation", Path.Combine(root, "someone-else"));
             registration.Remove(download);
             using (Microsoft.Win32.RegistryKey? kept = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(testKey))

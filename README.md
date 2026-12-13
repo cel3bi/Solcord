@@ -61,7 +61,10 @@ Everything lives in one place: **User Settings → Open Solcord Suite**. Use its
 
 ## Updates
 
-Solcord keeps working when Discord updates itself. If it ever looks switched off, open Discord from the **Solcord** Start menu entry, or open **Solcord Setup** and choose **Turn Solcord back on**.
+Solcord keeps working when Discord updates itself, and a small sign-in check turns it back on if Discord installed an update while starting (it never closes Discord). If it ever looks switched off, open Discord from the **Solcord** Start menu entry, or open **Solcord Setup** and choose **Turn Solcord back on**.
+
+> [!IMPORTANT]
+> **Discord Phoenix.** Discord is rolling out a new desktop app called Phoenix, written in Rust. It has no web page, JavaScript, or CSS inside, so Solcord (like every Discord theme and plugin) only works in the classic app. To use Solcord, turn Phoenix off in Discord's **User Settings**.
 
 To get a new version of Solcord, download the latest installer and choose **Update Solcord**. Your settings come along, and you can roll back if you need to.
 
@@ -83,6 +86,7 @@ Open **Settings → Apps → Installed apps**, find **Solcord**, and choose **Un
 | --- | --- |
 | Setup says **Solcord is off** | Choose **Turn Solcord back on**. |
 | Setup says **Newer version installed** | You opened an old installer. Use **Solcord Setup** from the Start menu. |
+| Setup says **Discord is using Phoenix** | Phoenix, Discord's new Rust app, can't run Solcord or any theme or plugin. In Discord, open **User Settings**, find **Phoenix**, and turn it off. |
 | Something looks broken after a change | Open **Solcord Setup** and choose **Roll back**. |
 | Setup can't close Discord | Quit Discord from the system tray (near the clock), then try again. |
 

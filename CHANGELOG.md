@@ -1,5 +1,11 @@
 # Solcord Changelog
 
+## 2.0.5 - Back on after every Discord update
+
+- Fixed Solcord staying off after Discord updated itself: inside Discord, the update check read Discord's `app.asar` archive as a folder, so it never attached to a new version.
+- New sign-in check turns Solcord back on when Discord installed an update while starting. It waits while Discord is open, never closes it, and is removed on uninstall.
+- Setup and the Start menu entry recognize Discord's new Phoenix app, which Solcord cannot run in, and explain how to switch back to the classic app.
+
 ## 2.0.4 - Finished and consistent
 
 - New logo: a white two-cord S on a teal tile with an ember spark, used for the app icon, Setup, the Control Center, and all brand images.

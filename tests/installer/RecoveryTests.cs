@@ -296,6 +296,38 @@ static class RecoveryTests
         Console.WriteLine("PASS launcher uses Discord's current launcher or healing Setup, adopts orphaned entries, keeps foreign ones");
     }
 
+    static void TestHealAndPhoenix(string root)
+    {
+        var (engine, target) = Fixture(root);
+        string local = Path.Combine(root, "local"), roaming = Path.Combine(root, "roaming");
+        engine.InstallNew(target);
+        Check(!engine.NeedsReattachAfterDiscordUpdate() && engine.HealAfterDiscordUpdate() == HealResult.NothingToDo, "An attached install was reported as needing a heal");
+        StageDiscordUpdate(root, "1.2.4", "vanilla", "");
+        Check(engine.NeedsReattachAfterDiscordUpdate(), "A Discord update that left Solcord off was not noticed");
+
+        // Phoenix (Discord's Rust app) cannot run Solcord: never heal into it.
+        string settings = Path.Combine(local, "Discord", "launcher_settings.toml");
+        File.WriteAllText(settings, "distribution = \"phoenix\"\n");
+        Check(engine.IsPhoenixSelected("Stable") && !engine.IsPhoenixSelected("Canary") && !engine.NeedsReattachAfterDiscordUpdate() && engine.HealAfterDiscordUpdate() == HealResult.NothingToDo, "Phoenix was not recognized");
+        File.WriteAllText(settings, "distribution = \"app\"\n");
+        Check(!engine.IsPhoenixSelected("Stable"), "The classic distribution read as Phoenix");
+
+        // A running Discord is never closed by the sign-in heal.
+        var running = new InstallerEngine(Path.Combine(root, "bundle-a"), local, roaming, name => name == "Discord" ? 1 : 0, null, _ => throw new InvalidOperationException("The heal closed Discord"));
+        Check(running.HealAfterDiscordUpdate() == HealResult.DiscordRunning, "The heal did not wait for Discord to close");
+
+        Check(engine.HealAfterDiscordUpdate() == HealResult.Healed, "The heal did not run");
+        DiscordTarget updated = engine.DetectTargets().Single();
+        Check(updated.Version == "1.2.4" && engine.VerifyInstalled(updated) && engine.RecordedDiscordVersion() == "1.2.4", "The heal did not re-attach Solcord to the updated Discord");
+        Check(File.ReadAllText(Path.Combine(roaming, "BetterDiscord", "plugins", "owner.plugin.js")) == "private-owner-data", "Owner bytes changed during the heal");
+
+        // A different Solcord package is left for Setup; the heal never upgrades.
+        var other = new InstallerEngine(Bundle(Path.Combine(root, "bundle-b"), "v2.0.0-rc.2", "core-b"), local, roaming, _ => 0);
+        StageDiscordUpdate(root, "1.2.5", "vanilla", "");
+        Check(other.HealAfterDiscordUpdate() == HealResult.NeedsSetup, "The heal changed a different Solcord package");
+        Console.WriteLine("PASS sign-in heal re-attaches after a Discord update, waits for a running Discord, skips Phoenix and other packages");
+    }
+
     static void TestInstalledPackageLabel(string root)
     {
         var (engine, target) = Fixture(root);
@@ -366,6 +398,7 @@ static class RecoveryTests
             TestCompletedInstallIsNotRecovery(Path.Combine(root, "completed"));
             TestInstalledPackageLabel(Path.Combine(root, "label"));
             TestLauncherTargets(Path.Combine(root, "launcher"));
+            TestHealAndPhoenix(Path.Combine(root, "heal"));
             return 0;
         }
         catch (Exception error) {Console.Error.WriteLine(error); return 1;}
