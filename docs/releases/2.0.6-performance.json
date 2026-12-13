@@ -1,0 +1,774 @@
+{
+  "schemaVersion": 1,
+  "status": "complete",
+  "backendSourceCommit": "482d5dd53cba8ffa2db204a349fb3669b5472551",
+  "baselineComparisonCommit": "9b3004ff8c25c9879803a6c07fa8b28d04731438",
+  "environment": {
+    "runtime": "Bun 1.4.0",
+    "platform": "Windows x64",
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "concurrency": "Renderer, settings and voice benchmarks ran while the low-duty backend soak was active."
+  },
+  "sourceHashes": [
+    {
+      "path": "assets/themes/Solcord-CarbonEmber.theme.css",
+      "sha256": "5ee768edf5a3169bdc571827cfc544b6d69417f559de620fa2f8b5f9820b4d63",
+      "canonicalSha256": "5ee768edf5a3169bdc571827cfc544b6d69417f559de620fa2f8b5f9820b4d63"
+    },
+    {
+      "path": "assets/themes/Solcord-Default.theme.css",
+      "sha256": "972439335ec7536f78ab7f913bee46024b9b1b27dbf8f923a0f13b64fd8df4e1",
+      "canonicalSha256": "972439335ec7536f78ab7f913bee46024b9b1b27dbf8f923a0f13b64fd8df4e1"
+    },
+    {
+      "path": "assets/themes/Solcord-MidnightGlass.theme.css",
+      "sha256": "d74b29ad561c626bbd8a6e5eb7fe4c40eb689d5f25360a617009d1a5539ac1fa",
+      "canonicalSha256": "d74b29ad561c626bbd8a6e5eb7fe4c40eb689d5f25360a617009d1a5539ac1fa"
+    },
+    {
+      "path": "assets/themes/Solcord-NightTransit.theme.css",
+      "sha256": "1d43202adf15abcfb092bd344e14277e5aab61090863f40b17304df2b6ddaf7d",
+      "canonicalSha256": "1d43202adf15abcfb092bd344e14277e5aab61090863f40b17304df2b6ddaf7d"
+    },
+    {
+      "path": "assets/themes/Solcord-ObsidianThread.theme.css",
+      "sha256": "cde4ea570c9c4d60b93318393b467a5dc6d0ea9bc57d2a26f683bdae79ab7f76",
+      "canonicalSha256": "cde4ea570c9c4d60b93318393b467a5dc6d0ea9bc57d2a26f683bdae79ab7f76"
+    },
+    {
+      "path": "assets/themes/Solcord-PaperSignal.theme.css",
+      "sha256": "b094706932aeddca83f38b59d821bbb6fa1165d6775d8cb96044157ae19e1178",
+      "canonicalSha256": "b094706932aeddca83f38b59d821bbb6fa1165d6775d8cb96044157ae19e1178"
+    },
+    {
+      "path": "assets/themes/Solcord-QuietRead.theme.css",
+      "sha256": "601cd4584da49a1c304fff3385bbddd0cb032467a958fa0d020871704576ca59",
+      "canonicalSha256": "601cd4584da49a1c304fff3385bbddd0cb032467a958fa0d020871704576ca59"
+    },
+    {
+      "path": "assets/themes/Solcord-RelayClassic.theme.css",
+      "sha256": "89b9f1ba07ab84b309f96eb7fb44c20fd34fd05b6e1d4de6e56a94669a4da707",
+      "canonicalSha256": "89b9f1ba07ab84b309f96eb7fb44c20fd34fd05b6e1d4de6e56a94669a4da707"
+    },
+    {
+      "path": "assets/themes/Solcord-SignalBlock.theme.css",
+      "sha256": "f810baf6a0c2ba0dfbe1263561d077e7d7446d855f2eba83de301a94475eb969",
+      "canonicalSha256": "f810baf6a0c2ba0dfbe1263561d077e7d7446d855f2eba83de301a94475eb969"
+    },
+    {
+      "path": "assets/themes/Solcord-Threadline.theme.css",
+      "sha256": "275bfe5e72a61550fcb6ccb79090da82f652a6319571d1b186974c1f1eae5c9b",
+      "canonicalSha256": "275bfe5e72a61550fcb6ccb79090da82f652a6319571d1b186974c1f1eae5c9b"
+    },
+    {
+      "path": "assets/themes/Solcord-Workshop.theme.css",
+      "sha256": "eb4bd5a683005f231995cb1cb9285bc60241e3f679ce77e44df34a6b94be6e9c",
+      "canonicalSha256": "eb4bd5a683005f231995cb1cb9285bc60241e3f679ce77e44df34a6b94be6e9c"
+    },
+    {
+      "path": "scripts/benchmark-solcord-page-churn.ts",
+      "sha256": "c664f63ab2e99a50c9f7b59c96572d27a827de92720be51e64ed810feb11d6f5",
+      "canonicalSha256": "c664f63ab2e99a50c9f7b59c96572d27a827de92720be51e64ed810feb11d6f5"
+    },
+    {
+      "path": "scripts/benchmark-solcord-panel.ts",
+      "sha256": "283956be80a5eb0af0bf5f3f808655d15cba9768201410e3d2742b5a020a46a1",
+      "canonicalSha256": "6f7c009b8f5260eb6176cd99a92debafc1e4fd43407827354ec8c0b22c8c338d"
+    },
+    {
+      "path": "scripts/benchmark-solcord-style-churn.ts",
+      "sha256": "09b67d45f2ad6588828ee7c2102bc885aefb2e4dc8d5d931934487f580aee71e",
+      "canonicalSha256": "09b67d45f2ad6588828ee7c2102bc885aefb2e4dc8d5d931934487f580aee71e"
+    },
+    {
+      "path": "scripts/benchmark-solcord-voice.ts",
+      "sha256": "d88abb51cd91d5be1e83ac8bbc5502c34df22dfd1c91935dc7f96aaf63311832",
+      "canonicalSha256": "c45a4a4529a1ff6f0fe4ccd356794bd41552c6c57fb94c1b9ee7074178d6cbb1"
+    },
+    {
+      "path": "scripts/fixtures/solcord-renderer-benchmark.ts",
+      "sha256": "3bd488baccce76c9023f8f1b405ca9bf723bf0b488af9e3243239c966bb2d8cb",
+      "canonicalSha256": "ce55f4a091873f5cad75047d1c69ba01666047b1857b88c6bf71b21550d3dfa2"
+    },
+    {
+      "path": "scripts/render-solcord-ui-fixture.mjs",
+      "sha256": "493fa86b13770a9612a32b6e7fcb68ab5e4022b3c77d38749dbe4ce808f6eee4",
+      "canonicalSha256": "44ecb66c740663361d73c956e9f666751647bc72ea0a8c87a51ccfb1f523dd87"
+    },
+    {
+      "path": "scripts/soak-solcord-backend.ts",
+      "sha256": "b4d081682d4591f4bf8aa8981b7dee499a03318a9d68b883f27e8d2a8f2668f3",
+      "canonicalSha256": "9d9d596fb38093f70f12fe261d7679e1f054b39290ce32786b0a4e93669ae84b"
+    },
+    {
+      "path": "src/betterdiscord/modules/patcher.ts",
+      "sha256": "5b06ef56c43568a31ffaafec89562ac849ce679a66efa2399305a051234124fd",
+      "canonicalSha256": "477b713538dbcb3e3111e269a1a9e120311706c7e556ce55688b8ccc3b156f49"
+    },
+    {
+      "path": "src/betterdiscord/modules/solcord/baseline-suite.ts",
+      "sha256": "0c8f0ff96d906d0b7589d7a267a25128c31c877596d78edbb2e0d2ecb8d0cfc6",
+      "canonicalSha256": "30979f27aa80d0684387694f58641e0422745cfb2acba93f2207f03858b9366f"
+    },
+    {
+      "path": "src/betterdiscord/modules/solcord/disposal.ts",
+      "sha256": "266a70c1eac2a498300ccd08b96c93de691b4c68a4380892ad0f62370d3fda39",
+      "canonicalSha256": "6a1f806523fe244999774425c88aa5b0a7cea5d49e8eabecebf61036edab0f1f"
+    },
+    {
+      "path": "src/betterdiscord/modules/solcord/fake-deafen-send.ts",
+      "sha256": "72b49e12b263148bca8f849f7165c2db75ad690169a5980850838982444e3a04",
+      "canonicalSha256": "3e5379bd37a7ddbf64cbaf4011e8abe4cf3452f8e38081d8c87f00efc3d71d13"
+    },
+    {
+      "path": "src/betterdiscord/modules/solcord/fake-deafen.ts",
+      "sha256": "c48db8a26f33b04131decb8a456ec3da4eae9cb0e8361680feef5a34add19188",
+      "canonicalSha256": "ed6c3badf08336258b24a457b27a7e4e73bd1646e3cc6dcc0e434a1ac6ae336d"
+    },
+    {
+      "path": "src/betterdiscord/modules/solcord/message-timeline.ts",
+      "sha256": "833fab0dabace5d2ba433dcbf7dda97a41cc176cced9d1c83049378f807a73df",
+      "canonicalSha256": "0db737b075972a3e8d2997c381cff22ee9758c4ccc6092bbc4525bfe28af09a7"
+    },
+    {
+      "path": "src/betterdiscord/modules/solcord/native-suite.ts",
+      "sha256": "a2ea348cafbe8035e82bc60b6c5b95a99e6c97ce8ff239ff01ec025683135e2f",
+      "canonicalSha256": "c82cefc10a383afa8636d723e6f2b5b63e77fa0f55788472e96f45513e7ae325"
+    },
+    {
+      "path": "src/betterdiscord/styles/solcord-ambient.css",
+      "sha256": "79296118bbc255d728954c99ced198f6267d8959b0ad85f080a98f12d88900f6",
+      "canonicalSha256": "79296118bbc255d728954c99ced198f6267d8959b0ad85f080a98f12d88900f6"
+    },
+    {
+      "path": "src/betterdiscord/styles/solcord.css",
+      "sha256": "451cfc068aa10f0b35a31ea6c9dbd288c39b31ad0b8d50dd0bb8de8d5fc35a44",
+      "canonicalSha256": "451cfc068aa10f0b35a31ea6c9dbd288c39b31ad0b8d50dd0bb8de8d5fc35a44"
+    },
+    {
+      "path": "src/betterdiscord/ui/solcord/panel.tsx",
+      "sha256": "4e8001d16c63895286682b059d97dd5923fb8364e5799d21d2ff96856a15f744",
+      "canonicalSha256": "cf165d06350afa03ac03f859b7ebb2fb727000ee0fab2c157606f8137e2aed2c"
+    },
+    {
+      "path": "src/betterdiscord/ui/solcord/privacy.tsx",
+      "sha256": "b41188de955350157943ee31a609b4664f0d6fee48d484b05609177e8acd5feb",
+      "canonicalSha256": "4850a1f097caadd67ae7f9e7ebd84db6e81b42f22095f839a495c1d58774a9ac"
+    },
+    {
+      "path": "src/betterdiscord/ui/solcord/timeline.tsx",
+      "sha256": "9aa6b5f81e64067520a0bab4013ed346d559a563b9af81321c36dea8693ee4bc",
+      "canonicalSha256": "c872a8f39e459c273f7ad5040f96221bb5c0ef1781037ad3648ec34233a258d4"
+    },
+    {
+      "path": "src/betterdiscord/webpack/stores.ts",
+      "sha256": "bfc4ab7c85c79bdcd45b931cf1dc988a1897cd44f6ac6cb434e67b05c2d6fbe5",
+      "canonicalSha256": "0518495f14415a9bfe88cf6c0580fc1e167f42c3e6d4c193ee2fcd5fd8eab006"
+    },
+    {
+      "path": "src/common/solcord/v2-feature-models.ts",
+      "sha256": "1320eb49173705cefe44e0f58ade7b21b66772d276c619a20c904febafd5a328",
+      "canonicalSha256": "f1707ee81340dd56aae0253331721a5a1696c96e2da25b1d5818876a5f6c23b4"
+    },
+    {
+      "path": "tests/fixtures/solcord-ambient-shell.html",
+      "sha256": "4fea49dfd509227d94fbbd33ba26d3671ba272ce5200e1492369cfcb67c2a308",
+      "canonicalSha256": "3d06468334ad4db9442c443eee908e5461090eab3c524aa74f4555867cd82c7d"
+    },
+    {
+      "path": "tests/fixtures/solcord-control-center.html",
+      "sha256": "3649e4d51901275017ffece3015b709c6c115789f9510cef8b56513997981a7a",
+      "canonicalSha256": "db35c09ab8f666b3afbddb09cdef6819b589cb534630edf9ba6d7a964b7f68b5"
+    },
+    {
+      "path": "tests/fixtures/solcord-host-palette.html",
+      "sha256": "2c807745726ca34002bfc5e5c6ed7423e34811613e97a050db37fd6fd78ec7b4",
+      "canonicalSha256": "fd9f1a5983a4c04b127ccd5c77ba96715e1d63be80ed58c57ade32296a7a4ff0"
+    },
+    {
+      "path": "tests/solcord/panel-react.test.tsx",
+      "sha256": "cb8094e7080cd8eef834af72c94f75e2652c9d0fcf917bb6bdfe8da28340e563",
+      "canonicalSha256": "6b93bafe3a13c2812709a97ce999a9aaacf237ea4ccb0b7480d99e7bcc94b9c0"
+    }
+  ],
+  "embedResolver": {
+    "targets": 1000,
+    "samplesPerVersion": 31,
+    "baseline": {
+      "medianMs": 19.700000002980232,
+      "p95Ms": 22.80000000447035,
+      "containsCallsPerScan": 999000
+    },
+    "current": {
+      "medianMs": 0.5,
+      "p95Ms": 0.7000000029802322,
+      "containsCallsPerScan": 0
+    }
+  },
+  "embedDom": {
+    "initialEmbeds": 1000,
+    "installationMs": 4.800000004470348,
+    "unrelatedMutations": 30,
+    "unrelatedResolverScans": 0,
+    "dirtyMessageMutations": 30,
+    "dirtyMessageResolverScans": 60,
+    "fullDocumentResolverScans": 0,
+    "remainingOwnedResources": {}
+  },
+  "panel": {
+    "cycles": 600,
+    "workspaceTransitions": 6000,
+    "assertions": 0,
+    "timings": [
+      {
+        "name": "mount",
+        "samples": 600,
+        "medianMs": 0.797800000000052,
+        "p95Ms": 1.9457000000002154,
+        "maximumMs": 16.620299999999986
+      },
+      {
+        "name": "Appearance & Accessibility",
+        "samples": 600,
+        "medianMs": 2.61830000000009,
+        "p95Ms": 4.721999999999753,
+        "maximumMs": 15.324399999999997
+      },
+      {
+        "name": "Performance",
+        "samples": 600,
+        "medianMs": 1.1954999999998108,
+        "p95Ms": 2.087499999999636,
+        "maximumMs": 6.022299999999632
+      },
+      {
+        "name": "Privacy & Safety",
+        "samples": 600,
+        "medianMs": 1.888599999998405,
+        "p95Ms": 3.764599999999973,
+        "maximumMs": 11.76010000000042
+      },
+      {
+        "name": "Chat & Composer",
+        "samples": 600,
+        "medianMs": 1.9088999999994485,
+        "p95Ms": 3.8733999999985826,
+        "maximumMs": 10.445400000000518
+      },
+      {
+        "name": "Message History",
+        "samples": 600,
+        "medianMs": 1.9453999999996086,
+        "p95Ms": 3.815999999998894,
+        "maximumMs": 8.485599999999977
+      },
+      {
+        "name": "Voice & Activities",
+        "samples": 600,
+        "medianMs": 2.5151000000005297,
+        "p95Ms": 5.00380000000041,
+        "maximumMs": 7.937000000001717
+      },
+      {
+        "name": "Friends & Spaces",
+        "samples": 600,
+        "medianMs": 1.174700000001394,
+        "p95Ms": 2.771700000000237,
+        "maximumMs": 5.180499999999938
+      },
+      {
+        "name": "Extensions",
+        "samples": 600,
+        "medianMs": 1.8909999999996217,
+        "p95Ms": 3.706000000000131,
+        "maximumMs": 12.680099999999584
+      },
+      {
+        "name": "Recovery",
+        "samples": 600,
+        "medianMs": 1.2843999999995503,
+        "p95Ms": 2.666599999999562,
+        "maximumMs": 7.947899999999208
+      },
+      {
+        "name": "Overview",
+        "samples": 600,
+        "medianMs": 0.5259999999998399,
+        "p95Ms": 1.0534000000006927,
+        "maximumMs": 9.860599999999977
+      },
+      {
+        "name": "unmount",
+        "samples": 600,
+        "medianMs": 0.08579999999892607,
+        "p95Ms": 0.15809999999999036,
+        "maximumMs": 0.45650000000000546
+      }
+    ],
+    "maximumSubscriptions": 13,
+    "remainingSubscriptions": 0,
+    "remainingAnimationFrames": 0,
+    "settingsMutationRequests": 0,
+    "fixtureQueryCacheResets": 600,
+    "maximumFixtureQueryDependencies": 0,
+    "initialHeapBytes": 9417269,
+    "heapAt100Cycles": 20939260,
+    "finalHeapBytes": 20943187,
+    "sampledPeakRssBytes": 204562432
+  },
+  "voice": {
+    "measuredOnOffCycles": 50000,
+    "warmupCycles": 100,
+    "syntheticRawSends": 150300,
+    "medianMs": 0.004299999999943793,
+    "p95Ms": 0.00889999999998281,
+    "maximumMs": 1.23599999999999,
+    "remainingPatches": 0,
+    "memory": [
+      {
+        "cycle": 0,
+        "rssBytes": 91254784,
+        "heapUsedBytes": 14488729
+      },
+      {
+        "cycle": 1000,
+        "rssBytes": 103063552,
+        "heapUsedBytes": 14230782
+      },
+      {
+        "cycle": 2000,
+        "rssBytes": 105738240,
+        "heapUsedBytes": 14268397
+      },
+      {
+        "cycle": 3000,
+        "rssBytes": 109993984,
+        "heapUsedBytes": 14276824
+      },
+      {
+        "cycle": 4000,
+        "rssBytes": 111587328,
+        "heapUsedBytes": 14291781
+      },
+      {
+        "cycle": 5000,
+        "rssBytes": 112300032,
+        "heapUsedBytes": 14271221
+      },
+      {
+        "cycle": 6000,
+        "rssBytes": 116535296,
+        "heapUsedBytes": 14299471
+      },
+      {
+        "cycle": 7000,
+        "rssBytes": 120074240,
+        "heapUsedBytes": 14299607
+      },
+      {
+        "cycle": 8000,
+        "rssBytes": 123138048,
+        "heapUsedBytes": 14346971
+      },
+      {
+        "cycle": 9000,
+        "rssBytes": 121077760,
+        "heapUsedBytes": 14347247
+      },
+      {
+        "cycle": 10000,
+        "rssBytes": 122368000,
+        "heapUsedBytes": 14347071
+      },
+      {
+        "cycle": 11000,
+        "rssBytes": 123019264,
+        "heapUsedBytes": 14344449
+      },
+      {
+        "cycle": 12000,
+        "rssBytes": 123023360,
+        "heapUsedBytes": 14387642
+      },
+      {
+        "cycle": 13000,
+        "rssBytes": 123445248,
+        "heapUsedBytes": 14398066
+      },
+      {
+        "cycle": 14000,
+        "rssBytes": 127909888,
+        "heapUsedBytes": 14403986
+      },
+      {
+        "cycle": 15000,
+        "rssBytes": 132284416,
+        "heapUsedBytes": 14404034
+      },
+      {
+        "cycle": 16000,
+        "rssBytes": 133095424,
+        "heapUsedBytes": 14404082
+      },
+      {
+        "cycle": 17000,
+        "rssBytes": 133095424,
+        "heapUsedBytes": 14404130
+      },
+      {
+        "cycle": 18000,
+        "rssBytes": 133083136,
+        "heapUsedBytes": 14511431
+      },
+      {
+        "cycle": 19000,
+        "rssBytes": 118976512,
+        "heapUsedBytes": 14511258
+      },
+      {
+        "cycle": 20000,
+        "rssBytes": 119341056,
+        "heapUsedBytes": 14511402
+      },
+      {
+        "cycle": 21000,
+        "rssBytes": 119341056,
+        "heapUsedBytes": 14511450
+      },
+      {
+        "cycle": 22000,
+        "rssBytes": 119762944,
+        "heapUsedBytes": 14530258
+      },
+      {
+        "cycle": 23000,
+        "rssBytes": 119762944,
+        "heapUsedBytes": 14529970
+      },
+      {
+        "cycle": 24000,
+        "rssBytes": 119767040,
+        "heapUsedBytes": 14530018
+      },
+      {
+        "cycle": 25000,
+        "rssBytes": 119767040,
+        "heapUsedBytes": 14530066
+      },
+      {
+        "cycle": 26000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633410
+      },
+      {
+        "cycle": 27000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633458
+      },
+      {
+        "cycle": 28000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633506
+      },
+      {
+        "cycle": 29000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633554
+      },
+      {
+        "cycle": 30000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633602
+      },
+      {
+        "cycle": 31000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633426
+      },
+      {
+        "cycle": 32000,
+        "rssBytes": 119771136,
+        "heapUsedBytes": 14633650
+      },
+      {
+        "cycle": 33000,
+        "rssBytes": 117911552,
+        "heapUsedBytes": 14633698
+      },
+      {
+        "cycle": 34000,
+        "rssBytes": 117911552,
+        "heapUsedBytes": 14636050
+      },
+      {
+        "cycle": 35000,
+        "rssBytes": 117911552,
+        "heapUsedBytes": 14636192
+      },
+      {
+        "cycle": 36000,
+        "rssBytes": 117977088,
+        "heapUsedBytes": 14636464
+      },
+      {
+        "cycle": 37000,
+        "rssBytes": 117977088,
+        "heapUsedBytes": 14636514
+      },
+      {
+        "cycle": 38000,
+        "rssBytes": 117977088,
+        "heapUsedBytes": 14636562
+      },
+      {
+        "cycle": 39000,
+        "rssBytes": 118501376,
+        "heapUsedBytes": 14791234
+      },
+      {
+        "cycle": 40000,
+        "rssBytes": 118501376,
+        "heapUsedBytes": 14791282
+      },
+      {
+        "cycle": 41000,
+        "rssBytes": 118501376,
+        "heapUsedBytes": 14791330
+      },
+      {
+        "cycle": 42000,
+        "rssBytes": 118501376,
+        "heapUsedBytes": 14791378
+      },
+      {
+        "cycle": 43000,
+        "rssBytes": 118501376,
+        "heapUsedBytes": 14791426
+      },
+      {
+        "cycle": 44000,
+        "rssBytes": 118239232,
+        "heapUsedBytes": 14791474
+      },
+      {
+        "cycle": 45000,
+        "rssBytes": 118267904,
+        "heapUsedBytes": 14791522
+      },
+      {
+        "cycle": 46000,
+        "rssBytes": 118341632,
+        "heapUsedBytes": 14791570
+      },
+      {
+        "cycle": 47000,
+        "rssBytes": 118341632,
+        "heapUsedBytes": 14791618
+      },
+      {
+        "cycle": 48000,
+        "rssBytes": 118345728,
+        "heapUsedBytes": 14791666
+      },
+      {
+        "cycle": 49000,
+        "rssBytes": 118411264,
+        "heapUsedBytes": 14791714
+      },
+      {
+        "cycle": 50000,
+        "rssBytes": 118411264,
+        "heapUsedBytes": 14791762
+      },
+      {
+        "cycle": 50000,
+        "rssBytes": 118325248,
+        "heapUsedBytes": 14648094
+      }
+    ]
+  },
+  "controlledUi": {
+    "pass": true,
+    "scenarios": 48,
+    "failures": 0
+  },
+  "pageChurn": {
+    "frames": 400,
+    "features": [
+      "PinDMs",
+      "ServerHider",
+      "EditServers",
+      "ServerDetails",
+      "CompleteTimestamps",
+      "CharCounter",
+      "VoiceActivity",
+      "CallTimeCounter",
+      "MessagePeek",
+      "BetterAnimations"
+    ],
+    "runsPerBuild": 3,
+    "baselineBuild": "v2.0.5",
+    "currentMedianMsPerFrame": 0.8773447500000084,
+    "baselineMedianMsPerFrame": 8.397126499999995,
+    "currentRuns": [
+      {
+        "solcordMs": 315.69909999999925,
+        "observerMs": 48.64919999999964,
+        "frameMs": 50.201699999999335,
+        "microtaskMs": 53.18180000000049,
+        "callMs": 163.6663999999998,
+        "pinnedDms": 3,
+        "presenceBadges": 5
+      },
+      {
+        "solcordMs": 435.42140000000046,
+        "observerMs": 62.81850000000102,
+        "frameMs": 62.5287000000001,
+        "microtaskMs": 78.4806000000001,
+        "callMs": 231.59359999999924,
+        "pinnedDms": 3,
+        "presenceBadges": 5
+      },
+      {
+        "solcordMs": 350.93790000000337,
+        "observerMs": 53.58280000000116,
+        "frameMs": 58.66860000000173,
+        "microtaskMs": 54.72229999999928,
+        "callMs": 183.9642000000012,
+        "pinnedDms": 3,
+        "presenceBadges": 5
+      }
+    ],
+    "baselineRuns": [
+      {
+        "solcordMs": 3139.8510000000124,
+        "observerMs": 71.66119999999952,
+        "frameMs": 63.94470000000479,
+        "microtaskMs": 2077.3820000000014,
+        "callMs": 926.8631000000066,
+        "pinnedDms": 3,
+        "presenceBadges": 5
+      },
+      {
+        "solcordMs": 3358.850599999998,
+        "observerMs": 76.419299999994,
+        "frameMs": 75.97660000000599,
+        "microtaskMs": 2206.8806000000036,
+        "callMs": 999.5740999999945,
+        "pinnedDms": 3,
+        "presenceBadges": 5
+      },
+      {
+        "solcordMs": 3394.0017000000016,
+        "observerMs": 76.64250000000007,
+        "frameMs": 65.584200000002,
+        "microtaskMs": 2232.8994000000002,
+        "callMs": 1018.8755999999995,
+        "pinnedDms": 3,
+        "presenceBadges": 5
+      }
+    ],
+    "environment": "Bun with Happy DOM; selector work is JavaScript, so absolute times exceed Chromium's. Each run is a separate process."
+  },
+  "styleChurn": {
+    "frames": 400,
+    "runsPerBuild": 3,
+    "baselineBuild": "v2.0.5",
+    "stylesheets": "solcord.css plus Solcord-Default.theme.css",
+    "currentMedianRecalcStyleMs": 105.6,
+    "baselineMedianRecalcStyleMs": 4630.1,
+    "currentMedianTaskMs": 1234.4,
+    "baselineMedianTaskMs": 5721,
+    "currentRuns": [
+      {
+        "label": "current-1",
+        "recalcStyleMs": 104.5,
+        "layoutMs": 193.6,
+        "scriptMs": 1.7,
+        "taskMs": 1234.4,
+        "recalcStyleCount": 795
+      },
+      {
+        "label": "current-2",
+        "recalcStyleMs": 105.6,
+        "layoutMs": 191.7,
+        "scriptMs": 1.7,
+        "taskMs": 1203.6,
+        "recalcStyleCount": 795
+      },
+      {
+        "label": "current-3",
+        "recalcStyleMs": 120.3,
+        "layoutMs": 217.9,
+        "scriptMs": 1.7,
+        "taskMs": 1369.5,
+        "recalcStyleCount": 795
+      }
+    ],
+    "baselineRuns": [
+      {
+        "label": "baseline-1",
+        "recalcStyleMs": 4221.3,
+        "layoutMs": 181.7,
+        "scriptMs": 1.5,
+        "taskMs": 5195.3,
+        "recalcStyleCount": 795
+      },
+      {
+        "label": "baseline-2",
+        "recalcStyleMs": 4630.1,
+        "layoutMs": 208.2,
+        "scriptMs": 1.6,
+        "taskMs": 5721,
+        "recalcStyleCount": 795
+      },
+      {
+        "label": "baseline-3",
+        "recalcStyleMs": 5216.4,
+        "layoutMs": 231,
+        "scriptMs": 4.9,
+        "taskMs": 6419.5,
+        "recalcStyleCount": 795
+      }
+    ],
+    "environment": "Headless Chromium on a Discord-like page with the same forced style pass per frame; Performance.getMetrics durations."
+  },
+  "soak": {
+    "configuredDurationMs": 1800000,
+    "elapsedMs": 1800043,
+    "cycles": 17634,
+    "fakeDeafenCycles": 17634,
+    "failures": 0,
+    "pass": true,
+    "cycleTiming": {
+      "sampleKind": "Last 4096 completed cycles, excluding configured idle delay",
+      "samples": 4096,
+      "medianMs": 0.8633000000845641,
+      "p95Ms": 1.384699999820441,
+      "maximumMs": 23.180699999909848
+    },
+    "maximumOwnedResources": 26,
+    "maximumVoiceHealthSamples": 120,
+    "fixtureQueryCacheResets": 17634,
+    "initialHeapBytes": 7712156,
+    "finalHeapBytes": 12604175,
+    "heapGrowthBytes": 4892019,
+    "heapGrowthLimitBytes": 67108864,
+    "sampledPeakHeapBytes": 12729932,
+    "sampledPeakRssBytes": 116994048,
+    "memorySamples": 61
+  },
+  "limits": [
+    "Synthetic backend and controlled React/DOM evidence; this does not replace signed-in Discord, real-call audio, real network or native installer acceptance.",
+    "Embed resolver versions execute against the same synthetic loaded DOM in headless Chromium; timings describe this workstation, with correctness assertions included.",
+    "Panel navigation uses the actual React tree with controlled host interfaces in Happy DOM, including the Message History workspace, not Chromium layout or native host latency.",
+    "Voice timings include the shipping controller, Patcher and receipt helper but exclude Discord encoding, Flux, network/media, Runtime notifications and React rendering; synchronous local enqueue is not server acknowledgement.",
+    "Heap samples use forced Bun GC. DOM query-cache maintenance occurs after teardown assertions and is fixture maintenance, not product cleanup. Sampled RSS peaks can miss between-sample peaks.",
+    "Message History storage behavior is covered by encrypted-store and journal tests, not by these timing runs.",
+    "No perfect, zero-traffic or leak-free claim is established by these tests."
+  ],
+  "sourceHashFormat": {
+    "sha256": "Exact measured Windows working-tree bytes.",
+    "canonicalSha256": "The same verified bytes with CRLF normalized to LF for cross-platform release verification."
+  }
+}
