@@ -187,20 +187,23 @@ function isExecutableFile(file: string): boolean {
     return read === 4 && EXECUTABLE_MAGIC.some(magic => magic.every((byte, index) => head[index] === byte));
 }
 export interface LauncherAppModes {
-    directories: number; files: number; executables: number;
-    /** Modes as stored in Discord's package, before installing: folders not 0755, files not readable, binaries not executable. */
-    changed: {directories: number; files: number; executables: number;};
+    directories: number; files: number; executables: number; links: number;
+    /** Modes as stored in Discord's package, before installing: folders not 0755, files not readable, binaries not executable, unreadable links. */
+    changed: {directories: number; files: number; executables: number; links: number;};
     /** The stored modes of Contents/MacOS, for the evidence report. */
     macOS: Record<string, string>;
 }
 /**
  * Discord's launcher installs its app package with normal app permissions; the
- * package's stored modes need not carry them. Without launching anything, give
- * folders and Mach-O or script files 0755 and other files 0644 (only adding
- * bits), and count every change for the evidence report. Links are not followed.
+ * package's stored modes need not carry them (its framework links are stored as
+ * 000, which codesign cannot read on macOS). Without launching anything, give
+ * folders, links, and Mach-O or script files 0755 and other files 0644 (only
+ * adding bits), and count every change for the evidence report. Links are
+ * changed themselves, never followed.
  */
 export function installLauncherAppModes(root: string): LauncherAppModes {
-    const result: LauncherAppModes = {directories: 0, files: 0, executables: 0, changed: {directories: 0, files: 0, executables: 0}, macOS: {}};
+    const result: LauncherAppModes = {directories: 0, files: 0, executables: 0, links: 0, changed: {directories: 0, files: 0, executables: 0, links: 0}, macOS: {}};
+    const closedLinks: string[] = [];
     const widen = (target: string, mode: number, wanted: number) => {
         if ((mode & wanted) === wanted) return false;
         fs.chmodSync(target, (mode & 0o7777) | wanted); return true;
@@ -211,6 +214,12 @@ export function installLauncherAppModes(root: string): LauncherAppModes {
         for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
             const target = path.join(directory, entry.name);
             if (entry.isDirectory()) {visit(target); continue;}
+            if (entry.isSymbolicLink()) {
+                // macOS checks a link's own read permission, and the package stores framework links as 000.
+                result.links++;
+                if ((fs.lstatSync(target).mode & 0o755) !== 0o755) closedLinks.push(target);
+                continue;
+            }
             if (!entry.isFile()) continue;
             const mode = fs.lstatSync(target).mode;
             if (path.basename(directory) === "MacOS" && path.basename(path.dirname(directory)) === "Contents") {
@@ -225,6 +234,11 @@ export function installLauncherAppModes(root: string): LauncherAppModes {
         }
     };
     visit(root);
+    if (closedLinks.length && process.platform === "darwin") {
+        // chmod -h changes the link itself and never follows it.
+        for (let index = 0; index < closedLinks.length; index += 64) execFileSync("/bin/chmod", ["-h", "755", ...closedLinks.slice(index, index + 64)], {stdio: ["ignore", "pipe", "pipe"], timeout: 60_000});
+        result.changed.links = closedLinks.length;
+    }
     return result;
 }
 

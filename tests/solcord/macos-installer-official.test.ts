@@ -97,11 +97,16 @@ describe("the app behind Discord's macOS launcher", () => {
         const binary = path.join(macOS, "Discord"), script = path.join(resources, "helper.sh"), data = path.join(resources, "app.asar"), outside = path.join(os.tmpdir(), `solcord-modes-outside-${crypto.randomUUID()}`);
         fs.writeFileSync(binary, Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]), {mode: 0o600}); fs.writeFileSync(script, "#!/bin/sh\n", {mode: 0o644});
         fs.writeFileSync(data, "archive", {mode: 0o600}); fs.writeFileSync(outside, "owner", {mode: 0o600});
-        fs.symlinkSync(outside, path.join(resources, "link")); fs.chmodSync(resources, 0o700);
+        const link = path.join(resources, "link"); fs.symlinkSync(outside, link); fs.chmodSync(resources, 0o700);
+        // Discord's package stores framework links as 000; only macOS keeps a link's own mode.
+        const darwin = process.platform === "darwin";
+        if (darwin) execFileSync("/bin/chmod", ["-h", "000", link]);
         const modes = installLauncherAppModes(root);
         const mode = (file: string) => fs.statSync(file).mode & 0o777;
         expect([mode(binary), mode(script), mode(data), mode(resources), mode(outside)]).toEqual([0o755, 0o755, 0o644, 0o755, 0o600]);
-        expect(modes.executables).toBe(2); expect(modes.changed).toEqual({directories: 2, files: 1, executables: 2});
+        if (darwin) expect(fs.lstatSync(link).mode & 0o777).toBe(0o755);
+        expect(modes.executables).toBe(2); expect(modes.links).toBe(1);
+        expect(modes.changed).toEqual({directories: 2, files: 1, executables: 2, links: darwin ? 1 : 0});
         expect(modes.macOS).toEqual({"Discord.app/Contents/MacOS/Discord": "0600"});
         fs.rmSync(outside);
     });

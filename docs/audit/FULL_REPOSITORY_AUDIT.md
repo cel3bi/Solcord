@@ -15,8 +15,8 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 | Persistent tracked files | 768 |
 | Text files scanned | 755 |
 | Binary files classified | 13 |
-| Text lines scanned | 152,776 |
-| Custom Solcord lines | 70,584 |
+| Text lines scanned | 152,795 |
+| Custom Solcord lines | 70,603 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
