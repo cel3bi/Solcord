@@ -2,14 +2,16 @@
 
 ## 2.0.6 - Smoother, lighter, nothing clipped
 
-- Less work while Discord runs:
+- Less work while Discord runs: under the same Discord-like page activity, Solcord's own work drops from 7.5 ms to 0.8 ms per frame (about 9.6× less).
+  - Discord store lookups are cached instead of scanning every store on each call.
   - People & Spaces rescans only the server rail and DM list, does nothing when nothing is pinned, hidden or renamed, and caches server details for a minute.
   - The shared page observer checks each change once and ignores avatar and emoji image swaps.
-  - Voice indicators skip calls that did not change instead of searching the whole page on every voice event.
+  - Voice indicators skip calls that did not change, check only rows that changed, and the call timer reuses its badge instead of searching the page.
   - Friend Watch no longer copies all settings on every user update.
   - The ambient-field rules load only while a field runs.
   - The Control Center's layout rules are skipped while it is closed.
-  - Fake Deafen, Channel Glance, timestamps and Activity Bridge repeat less work.
+  - Reduced-motion rules cost nothing unless motion is reduced.
+  - Fake Deafen, notices, plugin observers, Layout Collapse, Channel Glance, timestamps and Activity Bridge repeat less work.
 - Smoother motion:
   - BetterAnimations animates what arrives (the newest message, dialogs, menus, settings, tooltips) instead of every list row Discord re-mounts while scrolling.
   - Channel, server and member rows fade between hover and selection, and buttons give a little when pressed.

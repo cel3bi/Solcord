@@ -1268,18 +1268,23 @@ class SolcordRuntimeStore extends Store {
     fakeDeafenStatus(): SolcordFakeDeafenStatus {
         const status = structuredClone(this.#fakeDeafenStatus);
         status.ownRowIndicator = this.#fakeDeafenIndicatorReady;
+        status.voice = this.#fakeDeafenVoiceState();
+        return status;
+    }
+
+    /** Only the user's own voice record: voice stores fire for every participant on every server. */
+    #fakeDeafenVoiceState(): SolcordFakeDeafenStatus["voice"] {
         try {
             const user = getStore("UserStore") as {getCurrentUser?: () => {id?: string;} | undefined;} | undefined;
             const selected = getStore("SelectedChannelStore") as {getVoiceChannelId?: () => string | undefined;} | undefined;
-            status.voice = readSolcordOwnVoiceDeafenState({
+            return readSolcordOwnVoiceDeafenState({
                 userId: user?.getCurrentUser?.()?.id,
                 channelId: selected?.getVoiceChannelId?.(),
                 mediaEngineStore: getStore("MediaEngineStore"),
                 voiceStateStore: getStore("VoiceStateStore")
             });
         }
-        catch {status.voice = undefined;}
-        return status;
+        catch {return undefined;}
     }
 
     fakeDeafenProvider(): "community" | "solcord" | "off" {
@@ -1620,6 +1625,10 @@ class SolcordRuntimeStore extends Store {
         const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs);
         root.dataset.solcordEffectiveMotion = policy.effectiveMotion;
         root.dataset.solcordAmbientMotion = String(policy.ambientEffects);
+        // Present only while motion is reduced, so the universal reduced-motion rules
+        // are rejected by Chromium's ancestor filter on every other style pass.
+        if (appearance.motion === "reduced" || policy.effectiveMotion === "reduced") root.dataset.solcordReducedMotion = "true";
+        else delete root.dataset.solcordReducedMotion;
     }
 
     #synchronizeBaselineSuite(): void {
@@ -3699,13 +3708,13 @@ class SolcordRuntimeStore extends Store {
         // Flux listeners only schedule work: never dispatch a native action from
         // inside another store's dispatch. Read only our own voice record, and
         // avoid rerendering the suite for other participants' voice updates.
-        let voiceSignature = JSON.stringify(this.fakeDeafenStatus().voice);
+        let voiceSignature = JSON.stringify(this.#fakeDeafenVoiceState());
         let voiceUpdateQueued = false;
         const refreshVoiceState = () => {
             if (generation !== this.#fakeDeafenGeneration || scope.disposed || this.#fakeDeafenScope !== scope || this.#fakeDeafen !== controller) return;
             try {
                 if (!controller.validateOwnership()) return;
-                const next = JSON.stringify(this.fakeDeafenStatus().voice);
+                const next = JSON.stringify(this.#fakeDeafenVoiceState());
                 if (next === voiceSignature) return;
                 voiceSignature = next;
                 scheduleOwnRowRefresh();

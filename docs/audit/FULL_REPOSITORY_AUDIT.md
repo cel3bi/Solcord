@@ -12,11 +12,11 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 
 | Measure | Count |
 | --- | ---: |
-| Persistent tracked files | 768 |
-| Text files scanned | 755 |
+| Persistent tracked files | 770 |
+| Text files scanned | 757 |
 | Binary files classified | 13 |
-| Text lines scanned | 153,101 |
-| Custom Solcord lines | 70,830 |
+| Text lines scanned | 153,308 |
+| Custom Solcord lines | 70,952 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -39,17 +39,17 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,192 | 314.7 KiB |
-| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,442 | 150.1 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,201 | 315.2 KiB |
+| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,477 | 152.0 KiB |
 | 3 | `tests/solcord/storage-security.test.ts` | 1,683 | 100.8 KiB |
 | 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,666 | 161.3 KiB |
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
 | 6 | `tests/solcord/native-suite-security.test.ts` | 1,488 | 78.2 KiB |
-| 7 | `src/betterdiscord/styles/solcord.css` | 1,366 | 104.7 KiB |
+| 7 | `src/betterdiscord/styles/solcord.css` | 1,365 | 104.6 KiB |
 | 8 | `bun.lock` | 1,301 | 140.2 KiB |
 | 9 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
-| 10 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
-| 11 | `CHANGELOG.md` | 1,240 | 51.3 KiB |
+| 10 | `CHANGELOG.md` | 1,264 | 53.4 KiB |
+| 11 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
 | 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 13 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |
@@ -64,13 +64,13 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,192 | 314.7 KiB |
-| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,442 | 150.1 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,201 | 315.2 KiB |
+| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,477 | 152.0 KiB |
 | 3 | `tests/solcord/storage-security.test.ts` | 1,683 | 100.8 KiB |
 | 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,666 | 161.3 KiB |
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
 | 6 | `tests/solcord/native-suite-security.test.ts` | 1,488 | 78.2 KiB |
-| 7 | `src/betterdiscord/styles/solcord.css` | 1,366 | 104.7 KiB |
+| 7 | `src/betterdiscord/styles/solcord.css` | 1,365 | 104.6 KiB |
 | 8 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 9 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
 | 10 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |

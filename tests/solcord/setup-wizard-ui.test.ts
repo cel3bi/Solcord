@@ -126,7 +126,7 @@ describe("Solcord beginner-first setup UI", () => {
         expect(WIZARD_CSS).toContain("html:not([data-solcord-accent=\"system\"])[data-solcord-accent] :is(#app-mount, .theme-dark, .theme-darker, .theme-midnight, .theme-light)");
         expect(WIZARD_CSS).toContain("html[data-solcord-density=\"compact\"] #app-mount");
         expect(WIZARD_CSS).toContain("html[data-solcord-message-shape=\"seamed\"] #app-mount");
-        expect(WIZARD_CSS).toContain("html[data-solcord-motion=\"reduced\"] #app-mount *");
+        expect(WIZARD_CSS).toContain("html[data-solcord-reduced-motion] #app-mount *");
         expect(WIZARD_CSS).toContain(".solcord-panel select option");
         expect(WIZARD_CSS).toContain("color: #F2EADF; background: #202528");
         expect(WIZARD_CSS).toContain("html[data-solcord-mode=\"solcord-light\"] .solcord-panel select option");

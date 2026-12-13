@@ -139,8 +139,8 @@ describe("Solcord full-shell appearance contract", () => {
         expect(block("html[data-solcord-effective-motion=\"full\"]")).toContain("--sc-motion-duration: 180ms");
         expect(block("html[data-solcord-effective-motion=\"subtle\"]")).toContain("--sc-motion-duration: 110ms");
         expect(block("html[data-solcord-effective-motion=\"reduced\"]")).toContain("--sc-motion-duration: 0.01ms");
-        expect(CSS).toContain("html[data-solcord-effective-motion=\"reduced\"] #app-mount *::before");
-        expect(CSS).toContain("html[data-solcord-effective-motion=\"reduced\"] #app-mount *::after");
+        expect(CSS).toContain("html[data-solcord-reduced-motion] #app-mount *::before");
+        expect(CSS).toContain("html[data-solcord-reduced-motion] #app-mount *::after");
         expect(CSS).toContain("html[data-solcord-ambient-motion=\"false\"] [data-solcord-ambient-effect]");
         expect(CSS).not.toContain("html:not([data-solcord-performance=\"visual\"]) [data-solcord-ambient-effect]");
         expect(CSS).toContain("html[data-solcord-effective-motion=\"reduced\"] [data-solcord-ambient-effect]");

@@ -482,12 +482,11 @@ html[data-solcord-effective-motion="reduced"] [data-solcord-ambient-effect] {
     animation: none !important;
 }
 
-html[data-solcord-motion="reduced"] #app-mount *,
-html[data-solcord-motion="reduced"] #app-mount *::before,
-html[data-solcord-motion="reduced"] #app-mount *::after,
-html[data-solcord-effective-motion="reduced"] #app-mount *,
-html[data-solcord-effective-motion="reduced"] #app-mount *::before,
-html[data-solcord-effective-motion="reduced"] #app-mount *::after {
+/* data-solcord-reduced-motion exists only while motion is reduced (by the user's
+ * Motion setting or the system), so these universal rules cost nothing otherwise. */
+html[data-solcord-reduced-motion] #app-mount *,
+html[data-solcord-reduced-motion] #app-mount *::before,
+html[data-solcord-reduced-motion] #app-mount *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;

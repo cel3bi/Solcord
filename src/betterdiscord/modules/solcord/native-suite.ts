@@ -134,15 +134,26 @@ export function solcordAmbientFrameInterval(effect: "field" | "work-field", puls
 const SOLCORD_PEOPLE_LISTS = "[data-list-id^='guildsnav'],[data-list-item-id^='guildsnav___'],[data-list-id^='private-channels'],[data-list-item-id^='private-channels'],[class*='guilds'],[class*='privateChannels']";
 const SOLCORD_PEOPLE_LINKS = ":is([data-list-id^='guildsnav'],[data-list-item-id^='guildsnav___'],[data-list-id^='private-channels'],[data-list-item-id^='private-channels']) a[href^='/channels/']";
 
-function solcordNodeBelongsToOwnedSurface(node: Node): boolean {
+function solcordNodeBelongsToOwnedSurface(node: Node, memo?: Map<Element, boolean>): boolean {
     let element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+    // Records in one batch share most ancestors; the memo answers each element once.
+    const visited: Element[] = [];
+    let owned = false;
     while (element) {
+        const known = memo?.get(element);
+        if (known !== undefined) {
+            owned = known;
+            break;
+        }
+        visited.push(element);
         // Read attributes in place: this runs for every observed change, so no arrays.
         const {attributes} = element;
-        for (let index = 0; index < attributes.length; index++) if (attributes[index].name.startsWith("data-solcord-")) return true;
+        for (let index = 0; index < attributes.length && !owned; index++) if (attributes[index].name.startsWith("data-solcord-")) owned = true;
+        if (owned) break;
         element = element.parentElement;
     }
-    return false;
+    if (memo) for (const entry of visited) memo.set(entry, owned);
+    return owned;
 }
 
 /**
@@ -168,14 +179,14 @@ function solcordFormatDate(date: Date, dateStyle: "short" | "medium" | "full", t
 }
 
 /** Avoids a feedback pass when a shared synchronizer only observes its own UI. */
-export function solcordDomMutationsNeedSync(records: readonly MutationRecord[]): boolean {
+export function solcordDomMutationsNeedSync(records: readonly MutationRecord[], memo = new Map<Element, boolean>()): boolean {
     return records.some(record => {
         // Discord can reuse a timestamp node and update only its datetime value.
         // That native change must win even after Solcord decorated the element.
         if (record.type === "attributes") return true;
-        if (solcordNodeBelongsToOwnedSurface(record.target)) return false;
+        if (solcordNodeBelongsToOwnedSurface(record.target, memo)) return false;
         const changed = [...record.addedNodes, ...record.removedNodes];
-        return changed.length === 0 || changed.some(node => !solcordNodeBelongsToOwnedSurface(node));
+        return changed.length === 0 || changed.some(node => !solcordNodeBelongsToOwnedSurface(node, memo));
     });
 }
 
@@ -514,6 +525,7 @@ export class SolcordNativeSuiteController {
     #glanceTooltip?: HTMLElement;
     #peopleSyncQueued = false;
     readonly #presenceBadges = new Set<HTMLElement>();
+    #callBadge?: HTMLElement;
     #presenceSignature = "";
     /** Server tooltips cost a walk over every channel and role; reuse them for a minute. */
     readonly #guildLabelCache = new Map<string, {label: string; at: number;}>();
@@ -1300,11 +1312,8 @@ this.#scope.listen(document, "input", event => {
             if (unsubscribe) releaseSubscription = this.#scope.own(unsubscribe, "listener");
             if (providers.includes("CallTimeCounter")) this.#scope.interval(() => this.#renderCallBadge(Boolean(this.#call?.summary().connected)), 1_000);
             if (providers.includes("VoiceActivity") && this.#adapter.voiceActivityAvailable) {
-                // Rows that mount or change may need a badge, so a page change forces a fresh render.
-                this.#registerDomSync(() => {
-                    this.#presenceSignature = "";
-                    this.#renderCallPresence(Boolean(this.#call?.summary().connected));
-                }, "[class*='panels'],[class*='voice'],[class*='call'],[data-list-item-id*='members-'],[data-list-item-id*='private-channels'],[data-list-item-id*='people']");
+                // Rows that mount or change may need a badge; only those rows are checked.
+                this.#registerDomSync(roots => this.#renderCallPresence(Boolean(this.#call?.summary().connected), roots), "[class*='panels'],[class*='voice'],[class*='call'],[data-list-item-id*='members-'],[data-list-item-id*='private-channels'],[data-list-item-id*='people']");
                 this.#scope.own(() => document.querySelectorAll("[data-solcord-voice-presence]").forEach(element => element.remove()), "element");
             }
             sync();
@@ -1327,13 +1336,16 @@ this.#scope.listen(document, "input", event => {
     }
 
     #renderCallBadge(connected: boolean): void {
-        const existing = document.querySelector<HTMLElement>("[data-solcord-call-badge]");
+        // Runs on every voice update and every second of a call: reuse the badge and
+        // its account-panel host while they are still on the page instead of querying.
+        const existing = this.#callBadge?.isConnected ? this.#callBadge : document.querySelector<HTMLElement>("[data-solcord-call-badge]") ?? undefined;
         const summary = this.#call?.summary();
         const showTime = this.#providerReadiness.get("CallTimeCounter") === true;
         const showViewers = this.#providerReadiness.get("ShowSpectators") === true;
-        if (!connected || !summary?.connected || (!showTime && !showViewers)) {existing?.remove(); return;}
-        const host = document.querySelector<HTMLElement>("[class*='panels']");
-        if (!host) {existing?.remove(); return;}
+        if (!connected || !summary?.connected || (!showTime && !showViewers)) {existing?.remove(); this.#callBadge = undefined; return;}
+        const parent = existing?.parentElement;
+        const host = parent?.matches("[class*='panels']") ? parent : document.querySelector<HTMLElement>("[class*='panels']");
+        if (!host) {existing?.remove(); this.#callBadge = undefined; return;}
         const badge = existing ?? document.createElement("div");
         badge.dataset.solcordCallBadge = "true";
         badge.className = "solcord-call-badge";
@@ -1351,9 +1363,10 @@ this.#scope.listen(document, "input", event => {
         const text = parts.join(" · ");
         if (badge.textContent !== text) badge.textContent = text;
         if (badge.parentElement !== host) host.prepend(badge);
+        this.#callBadge = badge;
     }
 
-    #renderCallPresence(connected: boolean): void {
+    #renderCallPresence(connected: boolean, changedRoots?: readonly ParentNode[]): void {
         // Voice stores fire for every server; walk only the badges drawn here.
         const existing = new Map<HTMLElement, HTMLElement>();
         for (const badge of this.#presenceBadges) {
@@ -1386,13 +1399,24 @@ this.#scope.listen(document, "input", event => {
         const preferences = this.#adapter.voiceActivityPreferences ?? {memberList: true, dmList: true, peopleList: true, highlightCurrentChannel: true, statusIcons: true, currentUser: true};
         // Unchanged participants, speakers and preferences on an unchanged page: the badges are already right.
         const signature = JSON.stringify([summary.participantIds, summary.speakerIds ?? [], preferences, this.#adapter.voiceActivityCurrentUserId ?? ""]);
-        if (signature === this.#presenceSignature) return;
+        // Same call, some rows changed: only those rows need a look.
+        const incremental = signature === this.#presenceSignature && changedRoots !== undefined;
+        if (signature === this.#presenceSignature && !incremental) return;
+        const HOSTS = "[data-user-id], [data-list-item-id*='members-'], [data-list-item-id*='voice'], [data-list-item-id*='private-channels'], [data-list-item-id*='people']";
         const renderedHosts = new Set<HTMLElement>();
         const insideRendered = (host: HTMLElement): boolean => {
-            for (let parent = host.parentElement; parent; parent = parent.parentElement) if (renderedHosts.has(parent)) return true;
+            for (let parent = host.parentElement; parent; parent = parent.parentElement) if (renderedHosts.has(parent) || (incremental && existing.has(parent))) return true;
             return false;
         };
-        for (const host of document.querySelectorAll<HTMLElement>("[data-user-id], [data-list-item-id*='members-'], [data-list-item-id*='voice'], [data-list-item-id*='private-channels'], [data-list-item-id*='people']")) {
+        const candidates: HTMLElement[] = [];
+        if (incremental) {
+            for (const root of changedRoots) {
+                if (!(root instanceof HTMLElement) || !root.isConnected) continue;
+                if (root.matches(HOSTS)) candidates.push(root);
+                candidates.push(...root.querySelectorAll<HTMLElement>(HOSTS));
+            }
+        }
+        for (const host of incremental ? candidates : document.querySelectorAll<HTMLElement>(HOSTS)) {
             if (host.matches("img,input,br,hr,area,link,meta,source,track,wbr") || insideRendered(host)) continue;
             const identity = host.dataset.userId ?? host.dataset.listItemId ?? "";
             const userId = identity.match(/(?:^|\D)(\d{1,32})\D*$/)?.[1];
@@ -1418,6 +1442,16 @@ this.#scope.listen(document, "input", event => {
             if (badge.getAttribute("aria-label") !== ariaLabel) badge.setAttribute("aria-label", ariaLabel);
             if (!badge.isConnected) host.append(badge);
             this.#presenceBadges.add(badge);
+        }
+        if (incremental) {
+            // Only a changed row that no longer qualifies loses its badge.
+            for (const host of candidates) {
+                const badge = existing.get(host);
+                if (!badge || renderedHosts.has(host)) continue;
+                badge.remove();
+                this.#presenceBadges.delete(badge);
+            }
+            return;
         }
         removeUnused();
         this.#presenceSignature = signature;
@@ -2352,10 +2386,11 @@ this.#scope.listen(document, "input", event => {
             const observer = this.#domSyncObserver = new MutationObserver(records => {
                 // Filter each record once; every synchronizer then reads the same short list.
                 const relevant: Array<{record: MutationRecord; target: Element | null; attribute: boolean;}> = [];
+                const ownership = new Map<Element, boolean>();
                 for (const record of records) {
                     const attribute = record.type === "attributes";
                     if (attribute && !solcordAttributeChangeMatters(record)) continue;
-                    if (!solcordDomMutationsNeedSync([record])) continue;
+                    if (!solcordDomMutationsNeedSync([record], ownership)) continue;
                     relevant.push({record, target: record.target instanceof Element ? record.target : record.target.parentElement, attribute});
                 }
                 if (!relevant.length) return;
