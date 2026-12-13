@@ -760,6 +760,25 @@ describe("Solcord setup transaction security", () => {
         expect((await setup.auditIntegrity()).filter(record => record.kind === "theme" && record.status === "missing")).toHaveLength(SOLCORD_RUNTIME_THEMES.length - 1);
     });
 
+    test("an update carries an unedited shipped theme forward and leaves an edited one alone", async () => {
+        const themesRoot = path.join(appDataPath, "BetterDiscord", "themes");
+        fs.mkdirSync(themesRoot, {recursive: true});
+        const legacyContent = readLegacyDefaultThemeFixture();
+        const shipped = path.join(themesRoot, "Solcord-Default.theme.css");
+        const edited = path.join(themesRoot, "Solcord-ObsidianThread.theme.css");
+        fs.writeFileSync(shipped, legacyContent, {encoding: "utf8", flag: "wx"});
+        fs.writeFileSync(edited, `${legacyContent}\n/* owner change */\n`, {encoding: "utf8", flag: "wx"});
+
+        const records = await new SolcordSetupTransactions().auditIntegrity();
+        const reviewed = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-Default.theme.css")!;
+        expect(fs.readFileSync(shipped, "utf8")).toBe(reviewed.content);
+        expect(records.find(record => record.kind === "theme" && record.name === reviewed.name)?.status).toBe("match");
+        expect(fs.readFileSync(edited, "utf8")).toBe(`${legacyContent}\n/* owner change */\n`);
+        const obsidian = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-ObsidianThread.theme.css")!;
+        expect(records.find(record => record.kind === "theme" && record.name === obsidian.name)?.status).toBe("mismatch");
+        expect(fs.readdirSync(themesRoot).filter(file => file.endsWith(".tmp"))).toHaveLength(0);
+    });
+
     test("recognizes every exact owner-installed v1.1 theme hash without widening filename or hash policy", () => {
         const reviewed = {
             "Solcord-Default.theme.css": "0056bcf888af2f5c9e43ae14ae299fa63dfa6ef0f1f29ece9af6e42536ac0765",

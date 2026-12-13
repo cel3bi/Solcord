@@ -1,5 +1,27 @@
 # Solcord Changelog
 
+## 2.0.6 - Smoother, lighter, nothing clipped
+
+- Less work while Discord runs:
+  - People & Spaces rescans only the server rail and DM list, does nothing when nothing is pinned, hidden or renamed, and caches server details for a minute.
+  - The shared page observer checks each change once and ignores avatar and emoji image swaps.
+  - Voice indicators skip calls that did not change instead of searching the whole page on every voice event.
+  - Friend Watch no longer copies all settings on every user update.
+  - The ambient-field rules load only while a field runs.
+  - The Control Center's layout rules are skipped while it is closed.
+  - Fake Deafen, Channel Glance, timestamps and Activity Bridge repeat less work.
+- Smoother motion:
+  - BetterAnimations animates what arrives (the newest message, dialogs, menus, settings, tooltips) instead of every list row Discord re-mounts while scrolling.
+  - Channel, server and member rows fade between hover and selection, and buttons give a little when pressed.
+  - Each Control Center workspace rises in, with springier switches.
+- Each theme moves in its own way: Midnight Glass glides, Signal Block snaps, Workshop springs, Quiet Read barely moves.
+- No more clipping:
+  - DM, channel and member rows use Discord's own correctly sized highlight instead of a second box that spilled past the list.
+  - The server rail keeps Discord's exact width in every theme, so unread pills and badges are no longer cut.
+  - Comfortable density keeps Discord's row heights.
+  - Theme rows no longer add margins or minimum heights inside fixed-height lists.
+- Updating keeps your theme: an unedited theme from an earlier Solcord version moves to the new version automatically instead of being switched off.
+
 ## 2.0.5 - Ready for Discord's Rust launcher
 
 Works with Discord's new Rust launcher and updater on Windows and Mac, and stays on after every Discord update. Phoenix, Discord's Rust app, has no web layer, so Solcord runs in the classic app.

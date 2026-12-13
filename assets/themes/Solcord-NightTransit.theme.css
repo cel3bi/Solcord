@@ -11,6 +11,9 @@
 /* stylelint-disable declaration-block-single-line-max-declarations, max-line-length, custom-property-empty-line-before, selector-list-comma-newline-after */
 
 :root {
+    --solcord-motion-ease: cubic-bezier(0.45, 0, 0.15, 1);
+    --solcord-motion-speed: 1.05;
+    --solcord-motion-lift: 7px;
     --scn-canvas: #070D18;
     --scn-sidebar: #0D1624;
     --scn-chat: #111C2B;
@@ -112,13 +115,13 @@ body { background: var(--scn-canvas) !important; font-family: "Solcord Hanken", 
 
 /* Signature: route rails make navigation, mentions, unread state, and voice state distinct. */
 #app-mount :is([class*="guilds_"], [class*="sidebarList_"], [class*="chatContent_"], [class*="membersWrap_"], [class*="nowPlayingColumn_"]) { background: var(--background-primary) !important; }
-#app-mount [class*="guilds_"] { background: var(--scn-canvas) !important; border-right: 2px solid var(--scn-cyan-strong); }
+#app-mount [class*="guilds_"] { background: var(--scn-canvas) !important; box-shadow: inset -2px 0 0 var(--scn-cyan-strong); }
 #app-mount [class*="sidebarList_"] { background: var(--scn-sidebar) !important; border-right: 1px solid var(--scn-line); }
 #app-mount :is([class*="membersWrap_"], [class*="nowPlayingColumn_"]) { background: var(--scn-sidebar) !important; border-left: 1px solid var(--scn-line); }
 #app-mount [class*="subtitleContainer_"] { border-bottom: 2px solid var(--scn-line); background: var(--scn-chat) !important; }
 
-#app-mount :is([class*="privateChannels_"] [class*="channel_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]) { position: relative; border-left: 4px solid transparent; border-radius: 0 5px 5px 0 !important; transition: border-color 130ms ease, background-color 130ms ease; }
-#app-mount :is([class*="privateChannels_"] [class*="channel_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]):hover { border-left-color: var(--scn-line); background: rgb(88 198 229 / 7%) !important; }
+#app-mount :is([class*="privateChannels_"] [class*="interactive_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]) { position: relative; border-left: 4px solid transparent; border-radius: 0 5px 5px 0 !important; transition: border-color 130ms ease, background-color 130ms ease; }
+#app-mount :is([class*="privateChannels_"] [class*="interactive_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]):hover { border-left-color: var(--scn-line); background: rgb(88 198 229 / 7%) !important; }
 #app-mount [class*="selected_"] > [class*="link_"] { border-left-color: var(--scn-cyan) !important; background: rgb(88 198 229 / 13%) !important; }
 #app-mount [class*="unread_"] + [class*="link_"] { border-left-color: var(--scn-orange) !important; }
 #app-mount [class*="voiceUser_"] [class*="content_"] { border-left: 4px solid var(--scn-green); }

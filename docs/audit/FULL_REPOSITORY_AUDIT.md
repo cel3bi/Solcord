@@ -15,8 +15,8 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 | Persistent tracked files | 768 |
 | Text files scanned | 755 |
 | Binary files classified | 13 |
-| Text lines scanned | 152,797 |
-| Custom Solcord lines | 70,603 |
+| Text lines scanned | 153,101 |
+| Custom Solcord lines | 70,830 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -28,10 +28,10 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | TODO / FIXME / HACK | 30 | 4 |
 | Timer calls | 88 | 48 |
 | Mutation observers | 28 | 21 |
-| DOM queries | 400 | 286 |
+| DOM queries | 406 | 292 |
 | Webpack discovery calls | 87 | 12 |
 | Patch calls | 31 | 11 |
-| Synchronous filesystem calls | 1,104 | 960 |
+| Synchronous filesystem calls | 1,114 | 970 |
 | Console calls | 86 | 65 |
 | Empty catch blocks | 10 | 8 |
 
@@ -39,13 +39,13 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,165 | 313.2 KiB |
-| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,340 | 143.5 KiB |
-| 3 | `tests/solcord/storage-security.test.ts` | 1,664 | 99.4 KiB |
-| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,659 | 160.9 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,192 | 314.7 KiB |
+| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,442 | 150.1 KiB |
+| 3 | `tests/solcord/storage-security.test.ts` | 1,683 | 100.8 KiB |
+| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,666 | 161.3 KiB |
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
 | 6 | `tests/solcord/native-suite-security.test.ts` | 1,488 | 78.2 KiB |
-| 7 | `src/betterdiscord/styles/solcord.css` | 1,359 | 102.1 KiB |
+| 7 | `src/betterdiscord/styles/solcord.css` | 1,366 | 104.7 KiB |
 | 8 | `bun.lock` | 1,301 | 140.2 KiB |
 | 9 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 10 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
@@ -55,8 +55,8 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |
 | 15 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
 | 16 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
-| 17 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
-| 18 | `src/electron/main/modules/solcord-setup.ts` | 860 | 50.5 KiB |
+| 17 | `src/electron/main/modules/solcord-setup.ts` | 890 | 52.7 KiB |
+| 18 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
 | 19 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
 | 20 | `src/betterdiscord/ui/settings.tsx` | 761 | 31.3 KiB |
 
@@ -64,24 +64,24 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,165 | 313.2 KiB |
-| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,340 | 143.5 KiB |
-| 3 | `tests/solcord/storage-security.test.ts` | 1,664 | 99.4 KiB |
-| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,659 | 160.9 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,192 | 314.7 KiB |
+| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,442 | 150.1 KiB |
+| 3 | `tests/solcord/storage-security.test.ts` | 1,683 | 100.8 KiB |
+| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,666 | 161.3 KiB |
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
 | 6 | `tests/solcord/native-suite-security.test.ts` | 1,488 | 78.2 KiB |
-| 7 | `src/betterdiscord/styles/solcord.css` | 1,359 | 102.1 KiB |
+| 7 | `src/betterdiscord/styles/solcord.css` | 1,366 | 104.7 KiB |
 | 8 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 9 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
 | 10 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 11 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 12 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
 | 13 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
-| 14 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
-| 15 | `src/electron/main/modules/solcord-setup.ts` | 860 | 50.5 KiB |
+| 14 | `src/electron/main/modules/solcord-setup.ts` | 890 | 52.7 KiB |
+| 15 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
 | 16 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
 | 17 | `installer/Solcord.Installer/Program.cs` | 746 | 50.5 KiB |
-| 18 | `src/betterdiscord/modules/solcord/fake-deafen.ts` | 687 | 32.8 KiB |
+| 18 | `src/betterdiscord/modules/solcord/fake-deafen.ts` | 698 | 33.4 KiB |
 | 19 | `src/common/solcord/v2-feature-models.ts` | 661 | 36.1 KiB |
 | 20 | `docs/audit/2026-11-07/file-coverage.csv` | 627 | 73.8 KiB |
 

@@ -222,5 +222,7 @@ export class SolcordFriendWatchJournal {
     }
 
     snapshot(): SolcordRelationshipEvent[] {return structuredClone(this.#events);}
+    /** The event count without cloning every event. */
+    get size(): number {return this.#events.length;}
     clear(): void {this.#events = []; this.#eventIds.clear();}
 }

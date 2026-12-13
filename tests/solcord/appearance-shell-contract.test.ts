@@ -48,10 +48,13 @@ function contrast(a: string, b: string): number {
 
 describe("Solcord full-shell appearance contract", () => {
     test("opens only known workspace layers while preserving foreground surfaces", () => {
-        const start = CSS.indexOf("/* A field lives behind #app-mount.");
-        const end = CSS.indexOf("html[data-solcord-ambient-motion=\"false\"]", start);
-        const ambient = CSS.slice(start, end);
+        const sheet = readFileSync(resolve(ROOT, "src/betterdiscord/styles/solcord-ambient.css"), "utf8").replace(/\r\n/g, "\n");
+        const start = sheet.indexOf("/* A field lives behind #app-mount.");
+        const ambient = sheet.slice(start);
         expect(start).toBeGreaterThan(0);
+        // The :has() layer rules are injected only while a field runs, never shipped in the always-on sheet.
+        expect(CSS).not.toContain(":has([class*=\"peopleColumn_\"], [class*=\"chatContent_\"], [class*=\"sidebarList_\"])");
+        expect(readFileSync(resolve(ROOT, "src/betterdiscord/modules/solcord/native-suite.ts"), "utf8")).toContain("scope.style(\"solcord-ambient-shell\", SOLCORD_AMBIENT_SHELL_CSS)");
         expect(ambient).toContain("body:has(> [data-solcord-ambient-effect])");
         expect(ambient).toContain(":has([class*=\"peopleColumn_\"], [class*=\"chatContent_\"], [class*=\"sidebarList_\"])");
         expect(ambient).toContain("[data-layer=\"base\"]");

@@ -345,6 +345,8 @@ class SolcordRuntimeStore extends Store {
     #featureStartGenerations = new Map<SolcordModuleId, number>();
     #health = new Map<SolcordModuleId, SolcordModuleHealth>();
     #activityHealth?: ActivityCompatibilityHealth;
+    /** The last applied ledger reading; the 10 s poll re-renders only when it changes. */
+    #activityHealthSignature = "";
     #driftResults: StructuralProbeResult[] = [];
     #sampler = new BoundedPerformanceSampler();
     #lastPerformanceSample?: PerformanceSample;
@@ -4134,6 +4136,9 @@ class SolcordRuntimeStore extends Store {
                 && typeof event.context === "string"
             );
             if (!validStatus || typeof health.unrestrictedOverride !== "boolean" || !validCounters || !validEvents) throw new TypeError("InvalidActivityHealth");
+            const signature = JSON.stringify(health);
+            if (signature === this.#activityHealthSignature) return;
+            this.#activityHealthSignature = signature;
             this.#activityHealth = health;
             this.#setHealth("activity-bridge", {
                 maturity: "ready",
@@ -4145,6 +4150,9 @@ class SolcordRuntimeStore extends Store {
             });
         }
         catch (error) {
+            const signature = `unavailable:${errorName(error)}`;
+            if (signature === this.#activityHealthSignature) return;
+            this.#activityHealthSignature = signature;
             this.#setHealth("activity-bridge", {maturity: "preview", detail: `Main-process ledger unavailable (${errorName(error)}); policy remains fail-closed.`});
         }
         this.emitChange();
@@ -4593,7 +4601,8 @@ class SolcordRuntimeStore extends Store {
         let noticeState: SolcordFriendWatchNoticeState = {};
         let ownerActions: SolcordOwnerRelationshipAction[] = [];
         const accountBarrier = new SolcordFriendWatchAccountBarrier();
-        const policy = () => SolcordSettings.snapshot().productPreferences.friendWatch;
+        // The cached read-only slice: a full snapshot cloned the whole settings document per reconcile.
+        const policy = () => SolcordSettings.slice("productPreferences").friendWatch;
         const actionModule = getByKeys<RelationshipActions>(["removeRelationship", "blockUser", "unblockUser"]);
         if (actionModule) {
             const recordOwnerAction = (action: SolcordOwnerRelationshipAction["action"], args: unknown[]) => {
@@ -4713,12 +4722,24 @@ class SolcordRuntimeStore extends Store {
                 for (const message of noticePlan.messages) Toasts.info(message, {timeout: 7_500});
             }
             if (!identityIsCurrent()) return;
-            const count = this.#friendWatch.snapshot().length;
-            this.#setHealth("friend-watch", {maturity: this.#friendWatchPersistent ? "ready" : "preview", detail: `${count} relationship event(s). Zero REST or Gateway requests are initiated; ${this.#friendWatchPersistent ? "encrypted account-isolated persistence is active" : "session-only fallback is active"}.`});
+            const maturity = this.#friendWatchPersistent ? "ready" : "preview";
+            const detail = `${this.#friendWatch.size} relationship event(s). Zero REST or Gateway requests are initiated; ${this.#friendWatchPersistent ? "encrypted account-isolated persistence is active" : "session-only fallback is active"}.`;
+            // Most reconciles find nothing new; only a change is worth re-rendering for.
+            if (!events.length && `${maturity}\u0000${detail}` === lastHealth) return;
+            lastHealth = `${maturity}\u0000${detail}`;
+            this.#setHealth("friend-watch", {maturity, detail});
             this.emitChange();
         };
+        let lastHealth = "";
+        let queued = false;
         const schedule = () => {
-            const run = () => reconcile();
+            // One waiting reconcile covers any burst of store changes behind it.
+            if (queued) return;
+            queued = true;
+            const run = () => {
+                queued = false;
+                return reconcile();
+            };
             work = work.then(run, run).then(() => undefined, error => {
                 if (scope.disposed) return;
                 this.#friendWatchPersistent = false;
@@ -4731,10 +4752,16 @@ class SolcordRuntimeStore extends Store {
         scope.listen(window, "online", schedule);
         scope.listen(document, "visibilitychange", () => {if (document.visibilityState === "visible") schedule();});
         if (typeof users?.addChangeListener === "function" && typeof users.removeChangeListener === "function") {
+            // UserStore changes on every member-list sync and message load; only a
+            // different signed-in account needs a relationship pass.
+            let observedUserId = normalizeTimelineAccountId(users.getCurrentUser?.()?.id);
             const onAccountChange = () => {
                 if (scope.disposed) return;
-                const {changed} = this.#observeFriendWatchIdentity(normalizeTimelineAccountId(users.getCurrentUser?.()?.id));
+                const userId = normalizeTimelineAccountId(users.getCurrentUser?.()?.id);
+                const {changed} = this.#observeFriendWatchIdentity(userId);
                 if (changed) this.emitChange();
+                if (!changed && userId === observedUserId) return;
+                observedUserId = userId;
                 schedule();
             };
             users.addChangeListener(onAccountChange);

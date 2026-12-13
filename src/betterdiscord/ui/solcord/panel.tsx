@@ -1573,6 +1573,13 @@ export default function SolcordPanel() {
     const [workspaceQuery, setWorkspaceQuery] = useState("");
     const [workspaceFocus, setWorkspaceFocus] = useState<"catalog" | "setup">();
     const workspaceRef = useRef<HTMLDivElement | null>(null);
+    // The settings-layout :has(.solcord-panel) rules are gated on this attribute, so
+    // Chromium can skip them on every style pass while the Control Center is closed.
+    useEffect(() => {
+        const root = document.documentElement;
+        root.dataset.solcordPanelOpen = "true";
+        return () => {delete root.dataset.solcordPanelOpen;};
+    }, []);
     const selectedWorkspace = SOLCORD_WORKSPACES.find(item => item.id === workspace)!;
     const visibleWorkspaces = findSolcordWorkspaces(workspaceQuery);
     const navigateFromSearch = (next: SolcordWorkspaceId) => {
@@ -1629,7 +1636,7 @@ export default function SolcordPanel() {
                 <details className="solcord-workspace-menu"><summary aria-label={`Change workspace. Current workspace: ${selectedWorkspace.label}`}>Workspace: {selectedWorkspace.label}</summary><div>{SOLCORD_WORKSPACES.map(item => <button key={item.id} type="button" aria-current={workspace === item.id ? "page" : undefined} onClick={event => navigateFromCompactMenu(event, item.id)}>{item.label}</button>)}</div></details>
             </nav>
             <div ref={workspaceRef} className="solcord-workspace" data-workspace={workspace}>
-                {workspace === "overview" && onboarding.status === "pending" ? <SetupWizard /> : <>
+                {workspace === "overview" && onboarding.status === "pending" ? <SetupWizard /> : <React.Fragment key={workspace}>
                 <header className="solcord-workspace-heading"><h2 tabIndex={-1}>{selectedWorkspace.label}</h2><p>{selectedWorkspace.summary}</p></header>
                 {workspace === "overview" && <>
                     {onboarding.status === "skipped" && <div className="solcord-setup-reminder"><span><strong>Setup is saved for later.</strong><small>Nothing changed. Resume whenever you are ready.</small></span><ActionButton onClick={openSetup}>Resume</ActionButton></div>}
@@ -1651,7 +1658,7 @@ export default function SolcordPanel() {
                     <details className="solcord-extension-disclosure"><summary>Community plugins</summary><p>Optional plugins, migration, and troubleshooting details stay here until you need them.</p><CuratedAddonSet /><CatalogBrowser /></details>
                 </>}
                 {workspace === "recovery" && <><SetupManagement openSetup={openSetup} /><PluginRecovery /><ProfilesAndHistory /><details className="solcord-secondary-tools"><summary>About and technical information</summary><AboutSolcord /></details></>}
-                </>}
+                </React.Fragment>}
             </div>
         </div>
     </main></SolcordActionErrorContext.Provider>;

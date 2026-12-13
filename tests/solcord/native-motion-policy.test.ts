@@ -164,6 +164,25 @@ describe("Solcord native motion performance policy", () => {
         expect(runtime.indexOf("this.#curatedScope.dispose();")).toBeLessThan(runtime.indexOf("const nativeSuite = new SolcordNativeSuiteController"));
     });
 
+    test("the costly workspace-layer sheet exists only while an ambient field is mounted", () => {
+        const {controller} = startMotion("balanced", "full", false);
+        expect(document.querySelector("[data-solcord-ambient-effect]")).not.toBeNull();
+        expect(document.getElementById("solcord-ambient-shell")?.textContent).toContain(":has([class*=\"peopleColumn_\"]");
+        controller.configureMotion(motionPreferences, {effectiveMotion: "full", ambientEffects: false}, {DiscordEffects: true, BetterAnimations: false});
+        expect(document.querySelector("[data-solcord-ambient-effect]")).toBeNull();
+        expect(document.getElementById("solcord-ambient-shell")).toBeNull();
+    });
+
+    test("BetterAnimations animates arrivals, not every re-mounted list row", () => {
+        const {controller} = startMotion("balanced", "full", false);
+        controller.configureMotion(motionPreferences, {effectiveMotion: "full", ambientEffects: true}, {DiscordEffects: true, BetterAnimations: true});
+        const css = document.getElementById("solcord-native-motion")!.textContent!;
+        expect(css).toContain("#app-mount li[id^='chat-messages-']:last-of-type,");
+        expect(css).not.toContain("#app-mount [id^='chat-messages-']");
+        expect(css).not.toMatch(/\[data-list-item-id\*='(?:channels___|guildsnav___|members-)'\][^{]*\{animation/);
+        expect(css).toContain("transition:background-color");
+    });
+
     test("a background never enables the separate surface-animation provider", () => {
         const {controller} = startMotion("balanced", "full", false);
         expect(document.querySelector("[data-solcord-ambient-effect]")).not.toBeNull();
