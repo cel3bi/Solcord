@@ -15,7 +15,7 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 | Persistent tracked files | 768 |
 | Text files scanned | 755 |
 | Binary files classified | 13 |
-| Text lines scanned | 152,795 |
+| Text lines scanned | 152,797 |
 | Custom Solcord lines | 70,603 |
 | Previous product-identity matches | 0 |
 
@@ -49,7 +49,7 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 8 | `bun.lock` | 1,301 | 140.2 KiB |
 | 9 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 10 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
-| 11 | `CHANGELOG.md` | 1,238 | 51.1 KiB |
+| 11 | `CHANGELOG.md` | 1,240 | 51.3 KiB |
 | 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 13 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |

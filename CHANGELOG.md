@@ -1,6 +1,8 @@
 # Solcord Changelog
 
-## 2.0.5 - Back on after every Discord update
+## 2.0.5 - Ready for Discord's Rust launcher
+
+Works with Discord's new Rust launcher and updater on Windows and Mac, and stays on after every Discord update. Phoenix, Discord's Rust app, has no web layer, so Solcord runs in the classic app.
 
 - Fixed Solcord staying off after Discord updated itself: inside Discord, the update check read Discord's `app.asar` archive as a folder, so it never attached to a new version.
 - New sign-in check turns Solcord back on when Discord installed an update while starting. It waits while Discord is open, never closes it, and is removed on uninstall.
