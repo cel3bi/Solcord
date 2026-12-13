@@ -218,11 +218,9 @@ export function installLauncherAppModes(root: string): LauncherAppModes {
             }
             result.files++;
             const readable = widen(target, mode, 0o644);
-            if (isExecutableFile(target)) {
-                result.executables++;
-                if (widen(target, fs.lstatSync(target).mode, 0o755)) result.changed.executables++;
-                else if (readable) result.changed.files++;
-            }
+            const executable = isExecutableFile(target);
+            if (executable) result.executables++;
+            if (executable && widen(target, fs.lstatSync(target).mode, 0o755)) result.changed.executables++;
             else if (readable) result.changed.files++;
         }
     };
