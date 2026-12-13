@@ -5,7 +5,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import {execFileSync} from "node:child_process";
-import {downloadOfficialMacDMG, downloadOfficialMacHost, extractOfficialMacHost, findOfficialMacHostBundle, isOfficialMacDownloadURL, isOfficialMacHostPackageURL, officialMacHostManifestURL, selectOfficialMacHost} from "../../scripts/verify-solcord-macos-official";
+import {downloadOfficialMacDMG, downloadOfficialMacHost, extractOfficialMacHost, findOfficialMacHostBundle, installLauncherAppModes, isOfficialMacDownloadURL, isOfficialMacHostPackageURL, officialMacHostManifestURL, selectOfficialMacHost} from "../../scripts/verify-solcord-macos-official";
 
 const CDN = "https://stable.dl2.discordapp.net/distro/app/stable/osx/universal/0.0.421/Discord.dmg";
 describe("official macOS bundle download boundary", () => {
@@ -75,18 +75,34 @@ describe("the app behind Discord's macOS launcher", () => {
         const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "solcord-official-host-test-")));
         const tar = packApp(path.join(folder, "source"), "files/Discord.app"), distro = path.join(folder, "full.distro");
         fs.writeFileSync(distro, zlib.brotliCompressSync(fs.readFileSync(tar)));
-        const app = await extractOfficialMacHost(distro, path.join(folder, "out"), {tar: systemTar});
+        const {app, topLevel, modes} = await extractOfficialMacHost(distro, path.join(folder, "out"), {tar: systemTar});
         expect(path.basename(app)).toBe("Discord.app"); expect(fs.readFileSync(path.join(app, "Contents", "Resources", "app.asar"), "utf8")).toBe("controlled-archive");
+        expect(topLevel).toEqual(["files"]); expect(modes.files).toBe(2);
         expect(fs.existsSync(path.join(folder, "out", "package.tar"))).toBe(false);
         await expect(extractOfficialMacHost(distro, path.join(folder, "bounded"), {tar: systemTar, maximumExpandedBytes: 16})).rejects.toThrow("byte limit");
     });
     test("a plain tar whose files are the bundle's contents is named Discord.app; two apps are refused", async () => {
         const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "solcord-official-host-test-")));
-        const app = await extractOfficialMacHost(packApp(path.join(folder, "contents"), "files"), path.join(folder, "out"), {tar: systemTar});
+        const {app} = await extractOfficialMacHost(packApp(path.join(folder, "contents"), "files"), path.join(folder, "out"), {tar: systemTar});
         expect(app).toBe(path.join(folder, "out", "Discord.app")); expect(fs.existsSync(path.join(app, "Contents", "Info.plist"))).toBe(true);
         const twice = path.join(folder, "twice"); packApp(twice, "files/A.app"); fs.rmSync(`${twice}.tar`);
         const tar = packApp(twice, "files/B.app");
         await expect(extractOfficialMacHost(tar, path.join(folder, "two"), {tar: systemTar})).rejects.toThrow("found 2");
         expect(() => findOfficialMacHostBundle(path.join(folder, "contents"))).not.toThrow();
+    });
+    test.skipIf(process.platform === "win32")("unpacked files get normal app permissions, only ever adding bits, without following links", () => {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "solcord-official-modes-test-")));
+        const macOS = path.join(root, "Discord.app", "Contents", "MacOS"), resources = path.join(root, "Discord.app", "Contents", "Resources");
+        fs.mkdirSync(macOS, {recursive: true}); fs.mkdirSync(resources, {recursive: true});
+        const binary = path.join(macOS, "Discord"), script = path.join(resources, "helper.sh"), data = path.join(resources, "app.asar"), outside = path.join(os.tmpdir(), `solcord-modes-outside-${crypto.randomUUID()}`);
+        fs.writeFileSync(binary, Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0]), {mode: 0o600}); fs.writeFileSync(script, "#!/bin/sh\n", {mode: 0o644});
+        fs.writeFileSync(data, "archive", {mode: 0o600}); fs.writeFileSync(outside, "owner", {mode: 0o600});
+        fs.symlinkSync(outside, path.join(resources, "link")); fs.chmodSync(resources, 0o700);
+        const modes = installLauncherAppModes(root);
+        const mode = (file: string) => fs.statSync(file).mode & 0o777;
+        expect([mode(binary), mode(script), mode(data), mode(resources), mode(outside)]).toEqual([0o755, 0o755, 0o644, 0o755, 0o600]);
+        expect(modes.executables).toBe(2); expect(modes.changed).toEqual({directories: 2, files: 1, executables: 2});
+        expect(modes.macOS).toEqual({"Discord.app/Contents/MacOS/Discord": "0600"});
+        fs.rmSync(outside);
     });
 });

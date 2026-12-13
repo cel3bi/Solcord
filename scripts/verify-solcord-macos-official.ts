@@ -146,7 +146,7 @@ export function findOfficialMacHostBundle(root: string): string {
  * Unpacks Discord's app package (a Brotli-compressed tar, or a format tar
  * recognizes itself) into a new folder and returns the Discord.app inside it.
  */
-export async function extractOfficialMacHost(packageFile: string, destination: string, options: {tar?: string; maximumExpandedBytes?: number;} = {}): Promise<string> {
+export async function extractOfficialMacHost(packageFile: string, destination: string, options: {tar?: string; maximumExpandedBytes?: number;} = {}): Promise<{app: string; topLevel: string[]; modes: LauncherAppModes;}> {
     const tar = options.tar ?? "/usr/bin/tar", limit = options.maximumExpandedBytes ?? MAX_HOST_EXPANDED_BYTES;
     const extracted = path.join(destination, "extracted");
     fs.mkdirSync(destination, {mode: 0o700}); fs.mkdirSync(extracted);
@@ -167,12 +167,67 @@ export async function extractOfficialMacHost(packageFile: string, destination: s
     }
     execFileSync(tar, ["-x", "-f", archive, "-C", extracted], {stdio: ["ignore", "pipe", "pipe"], timeout: 600_000, maxBuffer: 16 * 1024 * 1024});
     if (archive !== packageFile) fs.rmSync(archive, {force: true});
+    const topLevel = fs.readdirSync(extracted).sort();
+    const modes = installLauncherAppModes(extracted);
     const bundle = findOfficialMacHostBundle(extracted);
-    if (path.basename(bundle) === "Discord.app") return bundle;
+    if (path.basename(bundle) === "Discord.app") return {app: bundle, topLevel, modes};
     // A package that stores the bundle's contents directly gets a proper bundle name for codesign.
     const named = path.join(destination, "Discord.app");
     fs.renameSync(bundle, named);
-    return named;
+    return {app: named, topLevel, modes};
+}
+
+const EXECUTABLE_MAGIC = [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe], [0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe], [0xbe, 0xba, 0xfe, 0xca]];
+function isExecutableFile(file: string): boolean {
+    const head = Buffer.alloc(4), handle = fs.openSync(file, "r");
+    let read: number;
+    try {read = fs.readSync(handle, head, 0, 4, 0);}
+    finally {fs.closeSync(handle);}
+    if (read >= 2 && head[0] === 0x23 && head[1] === 0x21) return true;
+    return read === 4 && EXECUTABLE_MAGIC.some(magic => magic.every((byte, index) => head[index] === byte));
+}
+export interface LauncherAppModes {
+    directories: number; files: number; executables: number;
+    /** Modes as stored in Discord's package, before installing: folders not 0755, files not readable, binaries not executable. */
+    changed: {directories: number; files: number; executables: number;};
+    /** The stored modes of Contents/MacOS, for the evidence report. */
+    macOS: Record<string, string>;
+}
+/**
+ * Discord's launcher installs its app package with normal app permissions; the
+ * package's stored modes need not carry them. Without launching anything, give
+ * folders and Mach-O or script files 0755 and other files 0644 (only adding
+ * bits), and count every change for the evidence report. Links are not followed.
+ */
+export function installLauncherAppModes(root: string): LauncherAppModes {
+    const result: LauncherAppModes = {directories: 0, files: 0, executables: 0, changed: {directories: 0, files: 0, executables: 0}, macOS: {}};
+    const widen = (target: string, mode: number, wanted: number) => {
+        if ((mode & wanted) === wanted) return false;
+        fs.chmodSync(target, (mode & 0o7777) | wanted); return true;
+    };
+    const visit = (directory: string) => {
+        result.directories++;
+        if (widen(directory, fs.lstatSync(directory).mode, 0o755)) result.changed.directories++;
+        for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+            const target = path.join(directory, entry.name);
+            if (entry.isDirectory()) {visit(target); continue;}
+            if (!entry.isFile()) continue;
+            const mode = fs.lstatSync(target).mode;
+            if (path.basename(directory) === "MacOS" && path.basename(path.dirname(directory)) === "Contents") {
+                result.macOS[path.relative(root, target).split(path.sep).join("/")] = (mode & 0o7777).toString(8).padStart(4, "0");
+            }
+            result.files++;
+            const readable = widen(target, mode, 0o644);
+            if (isExecutableFile(target)) {
+                result.executables++;
+                if (widen(target, fs.lstatSync(target).mode, 0o755)) result.changed.executables++;
+                else if (readable) result.changed.files++;
+            }
+            else if (readable) result.changed.files++;
+        }
+    };
+    visit(root);
+    return result;
 }
 
 interface PackageReceipt {
@@ -203,7 +258,7 @@ export async function verifyOfficialMacPackage(outputInput: string, reportInput:
     const image = path.join(temporary, "Discord.dmg"), mount = path.join(temporary, "readonly-mount"), home = path.join(temporary, "disposable-home");
     fs.mkdirSync(mount); fs.mkdirSync(home); let mounted = false, mountAttempted = false, detached = false, failure: unknown;
     let downloaded: Awaited<ReturnType<typeof downloadOfficialMacDMG>> | undefined;
-    let host: Awaited<ReturnType<typeof downloadOfficialMacHost>> | undefined, layout: "app" | "launcher" | undefined;
+    let host: (Awaited<ReturnType<typeof downloadOfficialMacHost>> & {topLevel?: string[]; modes?: LauncherAppModes;}) | undefined, layout: "app" | "launcher" | undefined;
     let originalPreserved = false, lifecycleVerified = false;
     const command = (file: string, args: string[], input?: string) => execFileSync(file, args, {encoding: "utf8", input, timeout: 240_000, maxBuffer: 4 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"]});
     const plistJSON = (text: string) => JSON.parse(command("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], text)) as {"system-entities"?: Array<{"mount-point"?: string;}>;};
@@ -220,7 +275,8 @@ export async function verifyOfficialMacPackage(outputInput: string, reportInput:
             layout = "launcher"; native.verifySignature(imageApp);
             const packageFile = path.join(temporary, "full.distro");
             host = await downloadOfficialMacHost(packageFile, receipt.arch);
-            source = await extractOfficialMacHost(packageFile, path.join(temporary, "launcher-app"));
+            const unpacked = await extractOfficialMacHost(packageFile, path.join(temporary, "launcher-app"));
+            host = {...host, topLevel: unpacked.topLevel, modes: unpacked.modes}; source = unpacked.app;
         }
         native.verifySource(source, "stable"); const original = macBundleHash(source);
         const profile = path.join(home, "Library", "Application Support", "discord", "profile-sentinel"), addons = path.join(home, "Library", "Application Support", "BetterDiscord", "plugins", "owner-sentinel");

@@ -15,8 +15,8 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 | Persistent tracked files | 768 |
 | Text files scanned | 755 |
 | Binary files classified | 13 |
-| Text lines scanned | 152,674 |
-| Custom Solcord lines | 70,482 |
+| Text lines scanned | 152,746 |
+| Custom Solcord lines | 70,554 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -31,7 +31,7 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | DOM queries | 400 | 286 |
 | Webpack discovery calls | 87 | 12 |
 | Patch calls | 31 | 11 |
-| Synchronous filesystem calls | 1,095 | 951 |
+| Synchronous filesystem calls | 1,104 | 960 |
 | Console calls | 86 | 65 |
 | Empty catch blocks | 10 | 8 |
 
