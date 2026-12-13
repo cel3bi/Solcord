@@ -17,7 +17,8 @@ import {mkdirSync, writeFileSync} from "node:fs";
 import {isAbsolute, resolve} from "node:path";
 
 const output = process.argv[2];
-const modulePath = process.argv[3];
+// An empty argument means this checkout, so a label can still follow it.
+const modulePath = process.argv[3] || undefined;
 const label = process.argv[4] ?? (modulePath ? "baseline" : "current");
 if (!output || !isAbsolute(output)) throw new Error("Provide an absolute output directory.");
 mkdirSync(output, {recursive: true});
