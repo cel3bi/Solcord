@@ -15,8 +15,8 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 | Persistent tracked files | 768 |
 | Text files scanned | 755 |
 | Binary files classified | 13 |
-| Text lines scanned | 152,386 |
-| Custom Solcord lines | 70,246 |
+| Text lines scanned | 152,674 |
+| Custom Solcord lines | 70,482 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -26,12 +26,12 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | Signal | Whole tree | Custom Solcord surfaces |
 | --- | ---: | ---: |
 | TODO / FIXME / HACK | 30 | 4 |
-| Timer calls | 87 | 47 |
+| Timer calls | 88 | 48 |
 | Mutation observers | 28 | 21 |
 | DOM queries | 400 | 286 |
 | Webpack discovery calls | 87 | 12 |
 | Patch calls | 31 | 11 |
-| Synchronous filesystem calls | 1,072 | 930 |
+| Synchronous filesystem calls | 1,095 | 951 |
 | Console calls | 86 | 65 |
 | Empty catch blocks | 10 | 8 |
 
@@ -49,7 +49,7 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 8 | `bun.lock` | 1,301 | 140.2 KiB |
 | 9 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 10 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
-| 11 | `CHANGELOG.md` | 1,237 | 50.8 KiB |
+| 11 | `CHANGELOG.md` | 1,238 | 51.1 KiB |
 | 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 13 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |

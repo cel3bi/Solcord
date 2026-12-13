@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import {MacInstaller, macBundleHash, macHash, readMacPackage, type MacNativeAdapter, type MacPackageManifest} from "../../installer/macos/engine";
+import {MacInstaller, findMacDiscordSource, isMacLauncherBundle, macBundleHash, macHash, readMacPackage, type MacNativeAdapter, type MacPackageManifest} from "../../installer/macos/engine";
 import {createMacNativeAdapter, isMacDiscordCommandRunning} from "../../installer/macos/native";
 
 function fixture() {
@@ -156,4 +156,44 @@ describe("macOS preview transactional installer", () => {
         fs.symlinkSync(f.profile, path.join(framework, "escaping")); expect(() => macBundleHash(f.source)).toThrow("escaping");
     });
     test.skipIf(process.platform === "darwin")("native macOS operations cannot accidentally run on another operating system", () => {expect(() => createMacNativeAdapter()).toThrow("only on macOS");});
+});
+
+describe("Discord's macOS launcher", () => {
+    const app = (bundle: string, archive = true) => {
+        fs.mkdirSync(path.join(bundle, "Contents", "Resources"), {recursive: true});
+        fs.writeFileSync(path.join(bundle, "Contents", "Info.plist"), "controlled-info");
+        if (archive) fs.writeFileSync(path.join(bundle, "Contents", "Resources", "app.asar"), "controlled-archive");
+        else fs.writeFileSync(path.join(bundle, "Contents", "Resources", "launcher.conf"), "controlled-launcher");
+        return bundle;
+    };
+    const layout = () => {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "solcord-macos-launcher-test-")));
+        const home = path.join(root, "home"), applications = path.join(root, "Applications"), data = path.join(home, "Library", "Application Support", "discord");
+        fs.mkdirSync(applications, {recursive: true}); fs.mkdirSync(home, {recursive: true});
+        return {root, home, applications, data, find: () => findMacDiscordSource(home, "stable", [applications])};
+    };
+    test("a classic Discord app is used directly, and no Discord at all is reported as missing", () => {
+        const f = layout();
+        expect(f.find()).toBeUndefined();
+        const classic = app(path.join(f.applications, "Discord.app"));
+        expect(isMacLauncherBundle(classic)).toBe(false); expect(f.find()).toBe(classic);
+    });
+    test("behind the launcher, the newest complete installed app is chosen by version, not by name", () => {
+        const f = layout(), launcher = app(path.join(f.applications, "Discord.app"), false);
+        expect(isMacLauncherBundle(launcher)).toBe(true);
+        expect(() => f.find()).toThrow("Open it once");
+        app(path.join(f.data, "app-0.0.99", "Discord.app")); const newest = app(path.join(f.data, "app-0.0.427", "Discord.app"));
+        fs.mkdirSync(path.join(f.data, "app-0.0.500")); fs.mkdirSync(path.join(f.data, "app-0.1.0.installing"));
+        fs.writeFileSync(path.join(f.data, "settings.json"), "{}");
+        expect(f.find()).toBe(newest);
+    });
+    test("a launcher whose app has not finished installing asks for Discord to run once or for --source", () => {
+        const f = layout(); app(path.join(f.applications, "Discord.app"), false); fs.mkdirSync(path.join(f.data, "app-0.0.427"), {recursive: true});
+        expect(() => f.find()).toThrow("--source");
+    });
+    test("installing from the launcher itself stops before copying anything", () => {
+        const f = fixture(), one = f.makePackage(), launcher = app(path.join(f.root, "Launcher", "Discord.app"), false), engine = f.engine();
+        expect(() => engine.install(launcher, one.manifest, one.artifact)).toThrow("launcher");
+        expect(fs.existsSync(engine.target)).toBe(false);
+    });
 });

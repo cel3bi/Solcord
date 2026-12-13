@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {MacInstaller, MAC_CHANNELS, readMacPackage, type MacChannel} from "./engine";
+import {MacInstaller, MAC_CHANNELS, findMacDiscordSource, readMacPackage, type MacChannel} from "./engine";
 import {createMacNativeAdapter, launchMacBundle} from "./native";
 import {runMacInstallerSelfTest} from "./self-test";
 
@@ -51,8 +51,7 @@ export function runMacCLI(args: string[]): void {
     const expected = process.env.SOLCORD_MACOS_PACKAGE_SHA256;
     if (!expected) throw Error("Use the packaged macOS installer. This source command has no pinned release identity.");
     const {manifest, artifact} = readMacPackage(path.dirname(process.execPath), expected);
-    const candidates = [path.join("/Applications", MAC_CHANNELS[channel]), path.join(home, "Applications", MAC_CHANNELS[channel])];
-    source ??= candidates.find(candidate => fs.existsSync(candidate));
+    source ??= findMacDiscordSource(home, channel);
     if (!source) throw Error("Original Discord was not found. Supply --source with its full .app path.");
     output(`Preparing ${manifest.candidateLabel}. The original ${source} stays unchanged.`);
     const receipt = engine.install(source, manifest, artifact);

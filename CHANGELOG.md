@@ -5,6 +5,7 @@
 - Fixed Solcord staying off after Discord updated itself: inside Discord, the update check read Discord's `app.asar` archive as a folder, so it never attached to a new version.
 - New sign-in check turns Solcord back on when Discord installed an update while starting. It waits while Discord is open, never closes it, and is removed on uninstall.
 - Setup and the Start menu entry recognize Discord's new Phoenix app, which Solcord cannot run in, and explain how to switch back to the classic app.
+- macOS preview: Discord's Mac download is now a small launcher that installs the app on first run. The installer finds that app under `~/Library/Application Support/discord/app-<version>/`, and the official Mac check tests it by fetching the same package from Discord's update service, pinned to its published SHA-256.
 
 ## 2.0.4 - Finished and consistent
 
