@@ -14,6 +14,7 @@ internal sealed record SolcordFirstSetupIntent(int Version, string IntentId, str
 internal sealed record InjectorBackupState(bool HadAppDirectory, string OriginalModule, string Channel, string DiscordVersion, string? IndexSha256, string? PackageSha256, string? OriginalModuleSha256 = null);
 internal sealed record BackupState(bool HadCore, string? ExistingCoreSha256, string InstalledArtifactSha256, string CandidateVersion, string CandidateSourceCommit, InjectorBackupState Injector, string? CandidateLabel = null, string? PreviousReceiptSha256 = null, bool PreviousLauncherRecorded = false);
 internal sealed record UninstallBackupState(string Channel, string DiscordVersion, string CandidateLabel, string CoreSha256, string IndexSha256, string PackageSha256, string ReceiptSha256);
+internal enum HealResult {NothingToDo, NeedsSetup, DiscordRunning, Healed}
 internal sealed record UninstallJournal(int SchemaVersion, string BackupDirectory, string BackupStateSha256, string ArchiveSha256, string OriginalModule);
 
 internal sealed class InstallerEngine
@@ -1065,6 +1066,62 @@ internal sealed class InstallerEngine
 
     internal string? RecordedDiscordVersion() => ReadCurrentReceipt()?.DiscordVersion;
     internal string? RecordedChannel() => ReadCurrentReceipt()?.Channel;
+
+    /// <summary>
+    /// True when this channel's Discord launcher is set to Phoenix, Discord's Rust
+    /// app. Phoenix has no Electron, web page, or JavaScript, so Solcord (like any
+    /// client mod) cannot run in it; it runs in the classic app only.
+    /// </summary>
+    internal bool IsPhoenixSelected(string channel)
+    {
+        string processName = DiscordChannels.ProcessName(channel);
+        if (processName.Length == 0) return false;
+        string settings = Path.Combine(_localAppData, processName, "launcher_settings.toml");
+        try
+        {
+            if (!File.Exists(settings) || new FileInfo(settings).Length > 64 * 1024) return false;
+            foreach (string line in File.ReadLines(settings))
+            {
+                Match match = Regex.Match(line, "^\\s*distribution\\s*=\\s*\"([^\"]*)\"\\s*(#.*)?$", RegexOptions.CultureInvariant);
+                if (match.Success) return match.Groups[1].Value.Equals("phoenix", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) {}
+        return false;
+    }
+
+    /// <summary>
+    /// Cheap check (no package needed): Discord installed a newer classic version
+    /// than the one Solcord is recorded on, so Solcord is off until re-attached.
+    /// </summary>
+    internal bool NeedsReattachAfterDiscordUpdate()
+    {
+        try
+        {
+            if (!HasManagedInstall() || HasPendingRecovery()) return false;
+            InstallReceipt? receipt = ReadCurrentReceipt();
+            if (receipt is null || IsPhoenixSelected(receipt.Channel)) return false;
+            DiscordTarget? newest = DetectTargets().FirstOrDefault(target => target.Channel == receipt.Channel);
+            return newest is not null && Version.TryParse(receipt.DiscordVersion, out Version? recorded) && Version.TryParse(newest.Version, out Version? current) && current > recorded;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) {return false;}
+    }
+
+    /// <summary>
+    /// Quietly turn Solcord back on after Discord updated itself: re-applies this
+    /// exact package to the newest classic version. Never closes Discord; any other
+    /// situation (a different package, pending recovery, Phoenix) is left for Setup.
+    /// </summary>
+    internal HealResult HealAfterDiscordUpdate()
+    {
+        if (!NeedsReattachAfterDiscordUpdate()) return HealResult.NothingToDo;
+        if (InstalledPackageIsNewer() || !IsCurrentPackageRecorded()) return HealResult.NeedsSetup;
+        if (RunningDiscordChannels().Count > 0) return HealResult.DiscordRunning;
+        string channel = RecordedChannel()!;
+        DiscordTarget newest = DetectTargets().First(target => target.Channel == channel);
+        Repair(newest);
+        return HealResult.Healed;
+    }
 
     /// <summary>Discord channels with running processes, for an explicit close confirmation.</summary>
     internal IReadOnlyList<string> RunningDiscordChannels() => DiscordChannels.All

@@ -311,7 +311,10 @@ describe("Solcord installer security contracts", () => {
         expect(fileSafety).toContain("internal static void RejectLinkedPath");
         // Self-tests use a disposable registry key and never the real apps entry.
         expect(selfTest).toContain("Software\\Solcord.SelfTest\\");
-        expect(selfTest).toContain("new SetupRegistration(local, roaming, testKey)");
+        expect(selfTest).toContain("new SetupRegistration(local, roaming, testKey, testRun)");
+        // The sign-in heal entry is per-user, owned, and removed only when it is Setup's own.
+        expect(setupRegistration).toContain("internal const string DefaultRunKey = @\"Software\\Microsoft\\Windows\\CurrentVersion\\Run\";");
+        expect(setupRegistration).toContain("command.Equals(HealCommand, StringComparison.OrdinalIgnoreCase)) run.DeleteValue(RunValueName");
         expect(installerForm).toContain("SetupRegistration? registration = null");
     });
 
@@ -319,7 +322,15 @@ describe("Solcord installer security contracts", () => {
         expect(selfTest).toContain("args.Contains(\"--launch\"");
         expect(selfTest).toContain("TryLaunchVerified(engine)");
         expect(installerForm).toContain("RunningDiscordChannelsSafe().Count > 0) return;");
-        expect(installerForm).toContain("if (!_discordUpdatedState || _recommendedKey is not (\"repair\" or \"update\")");
+        expect(installerForm).toContain("if (_phoenixState || !_discordUpdatedState || _recommendedKey is not (\"repair\" or \"update\")");
+        // The sign-in heal never closes Discord: it waits while Discord runs, and a Discord
+        // that starts mid-change makes the change fail and roll back instead.
+        expect(engine).toContain("if (RunningDiscordChannels().Count > 0) return HealResult.DiscordRunning;");
+        expect(selfTest).toContain("_ => throw new InvalidOperationException(\"Discord started while Solcord was being turned back on");
+        expect(engine).toContain("if (InstalledPackageIsNewer() || !IsCurrentPackageRecorded()) return HealResult.NeedsSetup;");
+        // Phoenix has no web runtime: never heal into it or open it as if Solcord ran there.
+        expect(engine).toContain("internal bool IsPhoenixSelected(string channel)");
+        expect(selfTest).toContain("if (managed is null || engine.IsPhoenixSelected(managed.Channel)) return false;");
         // Prompts are skipped only for this healing path, which already refuses while Discord runs.
         expect(installerForm).toContain("if (running.Count > 0 && (!confirm ||");
         expect(launcher).toContain("Path.Combine(channelRoot, $\"{target.ProcessName}.exe\"), Path.Combine(channelRoot, \"Update.exe\")");

@@ -6,6 +6,56 @@ import {injectDeveloperLoader} from "../../scripts/helpers/developer-inject";
 
 export type MacChannel = "stable" | "ptb" | "canary";
 export const MAC_CHANNELS = {stable: "Discord.app", ptb: "Discord PTB.app", canary: "Discord Canary.app"} as const;
+/** Discord's per-user data folders, where its launcher also installs the app itself. */
+export const MAC_DATA_FOLDERS = {stable: "discord", ptb: "discordptb", canary: "discordcanary"} as const;
+
+/**
+ * Since late 2026 the Discord.app Discord ships is a small launcher with no
+ * app.asar. On first run it installs the real app under
+ * ~/Library/Application Support/<data folder>/app-<version>/.
+ */
+export function isMacLauncherBundle(app: string): boolean {
+    const resources = path.join(app, "Contents", "Resources");
+    return fs.existsSync(path.join(app, "Contents", "Info.plist"))
+        && !fs.existsSync(path.join(resources, "app.asar")) && !fs.existsSync(path.join(resources, "betterdiscord.app.asar"));
+}
+
+const HOST_FOLDER = /^app-(\d+)\.(\d+)\.(\d+)$/;
+function launcherHostApp(folder: string, channel: MacChannel): string | undefined {
+    const named = path.join(folder, MAC_CHANNELS[channel]);
+    if (fs.existsSync(named)) return isMacLauncherBundle(named) ? undefined : named;
+    const apps = fs.readdirSync(folder, {withFileTypes: true}).filter(entry => entry.isDirectory() && entry.name.endsWith(".app")).map(entry => path.join(folder, entry.name));
+    return apps.length === 1 && !isMacLauncherBundle(apps[0]) ? apps[0] : undefined;
+}
+
+/**
+ * The Discord app to copy: a classic Discord.app in /Applications or
+ * ~/Applications, or, when that is Discord's launcher, the newest complete app
+ * the launcher installed. Returns undefined when Discord is not installed.
+ */
+export function findMacDiscordSource(home: string, channel: MacChannel, applications = ["/Applications", path.join(home, "Applications")]): string | undefined {
+    const bundles = applications.map(folder => path.join(folder, MAC_CHANNELS[channel])).filter(bundle => fs.existsSync(bundle));
+    const classic = bundles.find(bundle => !isMacLauncherBundle(bundle));
+    if (classic || !bundles.length) return classic;
+    const data = path.join(home, "Library", "Application Support", MAC_DATA_FOLDERS[channel]);
+    const hint = `${data}/app-<version>/${MAC_CHANNELS[channel]}`;
+    let entries: string[];
+    try {entries = fs.readdirSync(data);}
+    catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT") throw Error(`${bundles[0]} is Discord's launcher. Open it once so it installs Discord, quit Discord, then retry.`);
+        if (code === "EPERM" || code === "EACCES") throw Error(`macOS did not allow listing ${data}. Supply --source with the app Discord's launcher installed: ${hint}`);
+        throw error;
+    }
+    const versions = entries.map(entry => ({entry, parts: HOST_FOLDER.exec(entry)?.slice(1).map(Number)}))
+        .filter((item): item is {entry: string; parts: number[];} => item.parts !== undefined)
+        .sort((a, b) => b.parts[0] - a.parts[0] || b.parts[1] - a.parts[1] || b.parts[2] - a.parts[2]);
+    for (const {entry} of versions) {
+        const host = launcherHostApp(path.join(data, entry), channel);
+        if (host) return host;
+    }
+    throw Error(`Discord's launcher has not finished installing Discord in ${data}. Open Discord once, quit it, then retry, or supply --source ${hint}.`);
+}
 export interface MacPackageManifest {
     schemaVersion: 1;
     kind: "solcord-macos-preview";
@@ -187,7 +237,9 @@ export class MacInstaller {
         return this.withLock(() => {
             const original = path.resolve(source);
             if (!path.isAbsolute(source) || contained(this.root, original)) throw Error("Choose the original Discord app outside the managed Solcord folder.");
-            rejectLinkedPath(original); this.native.assertIdle(original); this.native.verifySource(original, this.channel);
+            rejectLinkedPath(original);
+            if (isMacLauncherBundle(original)) throw Error(`${original} is Discord's launcher, not the Discord app. Choose the app it installed: ~/Library/Application Support/${MAC_DATA_FOLDERS[this.channel]}/app-<version>/${MAC_CHANNELS[this.channel]}`);
+            this.native.assertIdle(original); this.native.verifySource(original, this.channel);
             const sourceSha256 = macBundleHash(original);
             const payload = this.owned(path.join(this.state, "payloads", `${manifest.artifact.sha256}.asar`));
             if (macHash(artifact) !== manifest.artifact.sha256 || fs.statSync(artifact).size !== manifest.artifact.bytes) throw Error("The selected Solcord payload changed.");

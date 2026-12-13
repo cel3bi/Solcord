@@ -21,7 +21,7 @@ Repair does not download a newer Solcord release. Rollback uses the backup recor
 
 Discord installs each update in a new `app-<version>` folder, usually in the background while it is running, and deletes the old folder later. While Discord runs, Solcord checks once a minute for a new folder and copies its startup loader into it once the new files have stopped changing for a minute; it tries again when Discord quits. If that cannot finish, the new folder is left as ordinary Discord and nothing breaks. Result codes (no paths or content) go to `%APPDATA%\BetterDiscord\data\updater.log`.
 
-If Discord updated while Solcord was not running, the new version starts without Solcord. Opening Discord from the **Solcord** Start menu entry fixes this automatically when Discord is closed: it turns Solcord back on, then opens Discord. It never closes a running Discord.
+If Discord updated while Solcord was not running, the new version starts without Solcord. The **Solcord** entry in your sign-in programs (`SolcordSetup.exe --heal`) checks for that at every sign-in and re-attaches the same Solcord package once Discord is closed. While Discord is open it waits, checking once a minute for up to 12 hours; it never closes Discord, and if Discord starts mid-change nothing is altered. Results are noted in `%LOCALAPPDATA%\Solcord\Setup\heal.log`. Opening Discord from the **Solcord** Start menu entry fixes this automatically when Discord is closed: it turns Solcord back on, then opens Discord. It never closes a running Discord.
 
 The installer records the Discord version it installed into. After a Discord update it shows **Solcord is off** and recommends **Turn Solcord back on**, which runs:
 
@@ -31,6 +31,10 @@ The installer records the Discord version it installed into. After a Discord upd
 Either one moves Solcord's record to the current Discord version. Until then, **Uninstall** and a first-install **Roll back** refuse with "Discord updated to … Choose Repair Solcord first". This prevents removing the core while the new Discord version still loads it, which would stop Discord from starting. Nothing is changed when they refuse.
 
 If Discord has already removed the version Solcord recorded, the installer says so and asks for **Repair** or **Update** in the same way.
+
+## Discord Phoenix
+
+Discord's new Phoenix app is written in Rust and has no web page, JavaScript, or CSS inside, so Solcord cannot run in it. Discord's launcher records the choice in `%LOCALAPPDATA%\Discord\launcher_settings.toml` (`distribution = "phoenix"`). Setup reads that, says **Discord is using Phoenix**, and explains how to switch back (**User Settings → Phoenix → off**). Solcord stays installed for the classic app.
 
 ## Solcord Setup stays on your PC
 

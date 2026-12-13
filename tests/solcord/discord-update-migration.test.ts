@@ -3,7 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-import {migrateDiscordUpdate, SOLCORD_LOADER_PACKAGE, solcordLoaderIndex} from "../../src/electron/main/discord-update-migration";
+import {migrateDiscordUpdate, realFileSystem, SOLCORD_LOADER_PACKAGE, solcordLoaderIndex} from "../../src/electron/main/discord-update-migration";
 import {DISCORD_UPDATE_STABLE_MS, DiscordUpdateWatch} from "../../src/electron/main/discord-update-watch";
 
 const roots: string[] = [];
@@ -122,6 +122,30 @@ describe("Discord update migration", () => {
         const throwing = new DiscordUpdateWatch({execPath: fixture.execPath, corePath: fixture.core}, () => {throw new Error("EPERM");}, () => {});
         expect(throwing.onQuit()).toBe("failed");
         expect(throwing.check()).toBe("failed");
+    });
+
+    test("sees app.asar as a file even where Electron's fs reports archives as directories", () => {
+        // Inside Discord, Electron patches fs so every .asar archive looks like a
+        // directory. Through that view a staged update reads as "missing-archive"
+        // forever, which is how Solcord stayed detached after Discord 1.0.9271.
+        const fixture = discord();
+        const asDirectory = (stats: fs.Stats) => Object.assign(Object.create(Object.getPrototypeOf(stats)), stats, {isFile: () => false, isDirectory: () => true});
+        const electronView = new Proxy(fs, {
+            get(target, property) {
+                const original = Reflect.get(target, property) as unknown;
+                if ((property === "lstatSync" || property === "statSync") && typeof original === "function") {
+                    return (file: fs.PathLike, ...rest: unknown[]) => {
+                        const stats = (original as (...args: unknown[]) => fs.Stats).call(target, file, ...rest);
+                        return String(file).endsWith(".asar") ? asDirectory(stats) : stats;
+                    };
+                }
+                return typeof original === "function" ? (original as (...args: unknown[]) => unknown).bind(target) : original;
+            }
+        });
+        expect(migrateDiscordUpdate({execPath: fixture.execPath, corePath: fixture.core, fs: electronView})).toBe("missing-archive");
+        expect(realFileSystem()).toBe(fs);
+        expect(migrateDiscordUpdate({execPath: fixture.execPath, corePath: fixture.core})).toBe("migrated");
+        expect(fs.readFileSync(path.join(fixture.resources("1.0.9300"), "betterdiscord.app.asar"), "utf8")).toBe("original-1.0.9300");
     });
 
     test("reports a newer folder without an archive instead of creating a loader", () => {

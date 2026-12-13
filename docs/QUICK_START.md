@@ -48,7 +48,7 @@ A good start: pick a theme, leave Message History and other private features off
 
 ## Updating
 
-Solcord keeps working when Discord updates itself, so normally there's nothing to do.
+Solcord keeps working when Discord updates itself, so normally there's nothing to do. If Discord installs an update while it starts, the **Solcord** sign-in check turns Solcord back on the next time Discord is closed; it never closes Discord itself.
 
 For a new version of Solcord, download the latest installer and choose **Update Solcord**. Your settings come along, and **Roll back** in Solcord Setup undoes the update if you need to.
 
@@ -59,6 +59,7 @@ For a new version of Solcord, download the latest installer and choose **Update 
 | Setup says **Solcord is off** | Discord updated without Solcord. Choose **Turn Solcord back on**. |
 | Solcord disappeared after a Discord update | Open Discord from the **Solcord** Start menu entry, or open **Solcord Setup** and choose **Turn Solcord back on**. |
 | Setup says **Newer version installed** | You opened an old installer. Use **Solcord Setup** from the Start menu, or download the latest one. |
+| Setup says **Discord is using Phoenix** | Phoenix is Discord's new Rust app, and Solcord can't run inside it. In Discord, open **User Settings**, find **Phoenix**, and turn it off; Discord restarts as the classic app. |
 | Setup can't close Discord | Quit Discord from the system tray (next to the clock), then try again. |
 | Your Discord isn't listed | Open Discord once, quit it, then choose **Refresh** in Setup. |
 | Something broke after a change | Open **Solcord Setup** and choose **Roll back**. |

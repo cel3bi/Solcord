@@ -35,6 +35,14 @@ The launcher opens the exact managed app, not an app selected by bundle name.
 Do not run the original and managed copies together: they use the same Discord
 profile. Do not move the managed app or its state folder after installation.
 
+Discord's current Mac download is a small launcher: `/Applications/Discord.app`
+has no `app.asar`, and the first time it opens it installs the real app under
+`~/Library/Application Support/discord/app-<version>/Discord.app`. When the
+installer finds the launcher it uses the newest complete app there, so open and
+quit Discord once before installing. It never modifies the launcher or that app;
+run `repair` after Discord updates to copy the newer version. If macOS does not
+allow listing that folder, pass the app with `--source`.
+
 For PTB or Canary, add `--channel ptb` or `--channel canary` to every command.
 If Discord is installed elsewhere, select its original bundle explicitly:
 
@@ -104,7 +112,10 @@ bun scripts/verify-solcord-macos-official.ts /absolute/package/output /absolute/
 
 This separate compatibility check downloads Discord's official stable Mac image
 from a restricted set of official URLs, mounts it read-only, and exercises a
-managed copy in a disposable home. It never launches Discord. Install, verify,
+managed copy in a disposable home. When the image holds only Discord's launcher,
+the check verifies the launcher's signature, reads Discord's update manifest
+(`updates.discord.com`), downloads the app package it names from Discord's CDN,
+and requires the published size and SHA-256 before unpacking it. It never launches Discord. Install, verify,
 repair, rollback and uninstall must pass with the source signature and hash
 unchanged. The package receipt records that result and the tested ZIP hash.
 

@@ -32,6 +32,7 @@ internal sealed class InstallerForm : Form
     private readonly SetupRegistration? _registration;
     private InstallerStartup _startup;
     private bool _discordUpdatedState;
+    private bool _phoenixState;
     private readonly ComboBox _targets = new();
     private readonly Label _stateKind = new();
     private readonly Label _stateTitle = new();
@@ -586,7 +587,7 @@ internal sealed class InstallerForm : Form
         bool packageRecorded = managed && channelMatches && _engine.IsCurrentPackageRecorded();
         bool exact = !pending && packageRecorded && _engine.VerifyInstalled(selected);
         string? recordedVersion = managed && channelMatches ? _engine.RecordedDiscordVersion() : null;
-        return new(pending, managed, channelMatches, packageRecorded, exact, recordedVersion, managed ? _engine.InstalledPackageLabel() : null);
+        return new(pending, managed, channelMatches, packageRecorded, exact, recordedVersion, managed ? _engine.InstalledPackageLabel() : null, Phoenix: _engine.IsPhoenixSelected(selected.Channel));
     }
 
     private bool InstalledPackageIsNewerSafe()
@@ -617,7 +618,8 @@ internal sealed class InstallerForm : Form
             var status = await Task.Run(() => (inspect ?? ReadInstallationState)(selected));
             if (IsDisposed || generation != _stateGeneration) return;
             if (status.NewerInstalled) {ShowNewerInstalled(status.InstalledLabel); return;}
-            var (pending, managed, channelMatches, packageRecorded, exact, recordedVersion, installedLabel, _) = status;
+            var (pending, managed, channelMatches, packageRecorded, exact, recordedVersion, installedLabel, _, phoenix) = status;
+            _phoenixState = phoenix;
             bool discordUpdated = managed && channelMatches && !pending && !exact && recordedVersion is not null && recordedVersion != selected.Version
                 && Version.TryParse(recordedVersion, out Version? recorded) && Version.TryParse(selected.Version, out Version? chosen) && chosen > recorded;
             _discordUpdatedState = discordUpdated;
@@ -637,6 +639,13 @@ internal sealed class InstallerForm : Form
             SetActionAvailability(targetReady, managed, exact, packageRecorded, pending);
             string installed = installedLabel is null ? "The installed version" : $"Solcord {installedLabel}";
             if (pending) SetState("Unfinished change", "Put things back the way they were", "A previous Setup run stopped partway. Restore its backup first. Your settings and add-ons are kept.", StateTone.Warning, "rollback", "Restore backup");
+            else if (status.Phoenix)
+            {
+                // Phoenix has no web page or JavaScript, so Solcord cannot run in it; it stays installed for the classic app.
+                string next = exact ? "Solcord is already set up there." : discordUpdated ? "Then choose Turn Solcord back on here." : managed ? "Then update Solcord here." : "You can install Solcord now; it starts when you switch back.";
+                string? key = exact ? null : discordUpdated ? (packageRecorded ? "repair" : "update") : packageRecorded ? "repair" : managed ? "update" : "install";
+                SetState("Discord is using Phoenix", "Turn Phoenix off to use Solcord", $"Phoenix, Discord's new Rust app, has no place for themes, plugins, or Solcord. In Discord, open User Settings, find Phoenix, and turn it off; Discord restarts as the classic app. {next}", StateTone.Warning, key, discordUpdated ? "Turn Solcord back on" : null);
+            }
             else if (exact) SetState("Solcord is on", $"Solcord {_manifest.CandidateLabel} is installed", $"Everything checks out for Discord {selected.Channel} {selected.Version}. Open Discord to use it, or just close Setup.", StateTone.Protected, "launch");
             else if (discordUpdated && packageRecorded) SetState("Solcord is off", "Discord updated and turned Solcord off", $"Discord moved from {recordedVersion} to {selected.Version}. Turn Solcord back on to reconnect it. Settings and add-ons stay in place.", StateTone.Warning, "repair", "Turn Solcord back on");
             else if (discordUpdated) SetState("Solcord is off", "Discord updated and turned Solcord off", $"Discord moved from {recordedVersion} to {selected.Version}. Turning Solcord back on also updates it to {_manifest.CandidateLabel}. Settings and add-ons stay in place.", StateTone.Warning, "update", "Turn Solcord back on");
@@ -813,7 +822,7 @@ internal sealed class InstallerForm : Form
         }
         if (startup != InstallerStartup.Heal) return;
         if (_recommendedKey == "launch") {if (await RunOperationAsync("launch", confirm: false)) Close(); return;}
-        if (!_discordUpdatedState || _recommendedKey is not ("repair" or "update") || RunningDiscordChannelsSafe().Count > 0) return;
+        if (_phoenixState || !_discordUpdatedState || _recommendedKey is not ("repair" or "update") || RunningDiscordChannelsSafe().Count > 0) return;
         string heal = _recommendedKey;
         if (await RunOperationAsync(heal, confirm: false) && _recommendedKey == "launch" && await RunOperationAsync("launch", confirm: false)) Close();
     }
@@ -1013,6 +1022,12 @@ internal sealed class InstallerForm : Form
         CompleteUiTask(form.RefreshInstallationStateAsync(_ => new(false, true, true, false, false, null, "v9.0.0", NewerInstalled: true)), "newer-installed-state");
         if (form._recommendedKey is not null || form._primaryAction.Enabled || form._verifyAction.Enabled || form._actions.Values.Any(action => action.Button.Enabled) || !form._stateTitle.Text.Contains("v9.0.0", StringComparison.Ordinal) || form._errorDetails is not null)
             throw new InvalidDataException("installer-plain-states: an older Setup offered to change a newer installation or reported an error");
+        CompleteUiTask(form.RefreshInstallationStateAsync(_ => new(false, true, true, true, false, "1.2.3", "v2.0.0", Phoenix: true)), "phoenix-updated-state");
+        if (!form._phoenixState || form._stateKind.Text != "Discord is using Phoenix" || form._recommendedKey != "repair" || form._primaryAction.Text != "Turn Solcord back on")
+            throw new InvalidDataException("installer-plain-states: Phoenix was not explained with the classic-app fix");
+        CompleteUiTask(form.RefreshInstallationStateAsync(_ => new(false, true, true, true, true, "1.2.4", "v2.0.0", Phoenix: true)), "phoenix-on-state");
+        if (form._recommendedKey is not null || !form._stateBody.Text.Contains("turn it off", StringComparison.Ordinal))
+            throw new InvalidDataException("installer-plain-states: Phoenix offered to open Discord as if Solcord could run there");
         CompleteUiTask(form.RefreshInstallationStateAsync(_ => new(true, true, true, true, false)), "pending-state");
         if (form._recommendedKey != "rollback" || form._primaryAction.Text != "Restore backup")
             throw new InvalidDataException("installer-plain-states: an unfinished change did not offer Restore backup");
@@ -1234,6 +1249,6 @@ internal sealed class InstallerForm : Form
     private enum ButtonTone {Primary, Outline, Danger}
     private enum StateGlyph {Ready, Install, Attention, Problem, Busy}
     private enum StateTone {Protected, Warning, Danger}
-    private sealed record InstallationState(bool Pending, bool Managed, bool ChannelMatches, bool PackageRecorded, bool Exact, string? RecordedVersion = null, string? InstalledLabel = null, bool NewerInstalled = false);
+    private sealed record InstallationState(bool Pending, bool Managed, bool ChannelMatches, bool PackageRecorded, bool Exact, string? RecordedVersion = null, string? InstalledLabel = null, bool NewerInstalled = false, bool Phoenix = false);
     private sealed record ActionVisual(string Title, string Description, Control Row, Button Button, ButtonTone Tone, int RowIndex);
 }

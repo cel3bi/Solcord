@@ -19,15 +19,35 @@ internal sealed class SetupRegistration
     private readonly string _localAppData;
     private readonly string _roamingAppData;
     private readonly string _uninstallKey;
+    private readonly string _runKey;
+    internal const string DefaultRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    internal const string RunValueName = "Solcord";
 
     /// <summary>True when Setup was removed while running from its own copy; the copy is deleted after Setup exits.</summary>
     internal bool DeletesCopyAfterExit {get; private set;}
 
-    internal SetupRegistration(string localAppData, string roamingAppData, string uninstallKey = DefaultUninstallKey)
+    internal SetupRegistration(string localAppData, string roamingAppData, string uninstallKey = DefaultUninstallKey, string runKey = DefaultRunKey)
     {
         _localAppData = Path.GetFullPath(localAppData).TrimEnd(Path.DirectorySeparatorChar);
         _roamingAppData = Path.GetFullPath(roamingAppData).TrimEnd(Path.DirectorySeparatorChar);
         _uninstallKey = uninstallKey;
+        _runKey = runKey;
+    }
+
+    /// <summary>The sign-in entry that turns Solcord back on after a Discord update.</summary>
+    internal string HealCommand => $"\"{SetupExecutable}\" --heal";
+
+    /// <summary>A small, content-free record of sign-in heal results, next to the Setup copy.</summary>
+    internal void AppendHealLog(string result)
+    {
+        try
+        {
+            string file = Path.Combine(SetupDirectory, "heal.log");
+            if (!Directory.Exists(SetupDirectory)) return;
+            if (File.Exists(file) && new FileInfo(file).Length > 64 * 1024) File.WriteAllText(file, "");
+            File.AppendAllText(file, $"{DateTime.UtcNow:O} {result}{Environment.NewLine}");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) {}
     }
 
     internal string ProductDirectory => Path.Combine(_localAppData, "Solcord");
@@ -77,6 +97,8 @@ internal sealed class SetupRegistration
         key.SetValue("URLInfoAbout", "https://github.com/celubos/Solcord");
         key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, new FileInfo(SetupExecutable).Length / 1024), RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        using (RegistryKey run = Registry.CurrentUser.CreateSubKey(_runKey, writable: true) ?? throw new InvalidOperationException("Windows did not open the sign-in programs list."))
+            run.SetValue(RunValueName, HealCommand);
         return SetupExecutable;
     }
 
@@ -98,6 +120,8 @@ internal sealed class SetupRegistration
         string shortcutDirectory = Path.GetDirectoryName(ShortcutPath)!;
         if (Directory.Exists(shortcutDirectory) && !Directory.EnumerateFileSystemEntries(shortcutDirectory).Any()) Directory.Delete(shortcutDirectory, recursive: false);
         if (IsRegistered()) Registry.CurrentUser.DeleteSubKey(_uninstallKey, throwOnMissingSubKey: false);
+        using (RegistryKey? run = Registry.CurrentUser.OpenSubKey(_runKey, writable: true))
+            if (run?.GetValue(RunValueName) is string command && command.Equals(HealCommand, StringComparison.OrdinalIgnoreCase)) run.DeleteValue(RunValueName, throwOnMissingValue: false);
         if (!File.Exists(SetupExecutable) || (File.GetAttributes(SetupExecutable) & FileAttributes.ReparsePoint) != 0) return;
         if (!Path.GetFullPath(runningExecutable).Equals(SetupExecutable, StringComparison.OrdinalIgnoreCase))
         {

@@ -12,11 +12,11 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 
 | Measure | Count |
 | --- | ---: |
-| Persistent tracked files | 766 |
-| Text files scanned | 753 |
+| Persistent tracked files | 768 |
+| Text files scanned | 755 |
 | Binary files classified | 13 |
-| Text lines scanned | 151,480 |
-| Custom Solcord lines | 69,372 |
+| Text lines scanned | 152,797 |
+| Custom Solcord lines | 70,603 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -26,12 +26,12 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | Signal | Whole tree | Custom Solcord surfaces |
 | --- | ---: | ---: |
 | TODO / FIXME / HACK | 30 | 4 |
-| Timer calls | 87 | 47 |
+| Timer calls | 88 | 48 |
 | Mutation observers | 28 | 21 |
 | DOM queries | 400 | 286 |
 | Webpack discovery calls | 87 | 12 |
 | Patch calls | 31 | 11 |
-| Synchronous filesystem calls | 1,071 | 929 |
+| Synchronous filesystem calls | 1,104 | 960 |
 | Console calls | 86 | 65 |
 | Empty catch blocks | 10 | 8 |
 
@@ -47,9 +47,9 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 6 | `tests/solcord/native-suite-security.test.ts` | 1,488 | 78.2 KiB |
 | 7 | `src/betterdiscord/styles/solcord.css` | 1,359 | 102.1 KiB |
 | 8 | `bun.lock` | 1,301 | 140.2 KiB |
-| 9 | `installer/Solcord.Installer/InstallerForm.cs` | 1,240 | 76.2 KiB |
-| 10 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,235 | 82.9 KiB |
-| 11 | `CHANGELOG.md` | 1,231 | 50.3 KiB |
+| 9 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
+| 10 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
+| 11 | `CHANGELOG.md` | 1,240 | 51.3 KiB |
 | 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 13 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |
@@ -71,8 +71,8 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
 | 6 | `tests/solcord/native-suite-security.test.ts` | 1,488 | 78.2 KiB |
 | 7 | `src/betterdiscord/styles/solcord.css` | 1,359 | 102.1 KiB |
-| 8 | `installer/Solcord.Installer/InstallerForm.cs` | 1,240 | 76.2 KiB |
-| 9 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,235 | 82.9 KiB |
+| 8 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
+| 9 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
 | 10 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 11 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 12 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
@@ -80,7 +80,7 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 14 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
 | 15 | `src/electron/main/modules/solcord-setup.ts` | 860 | 50.5 KiB |
 | 16 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
-| 17 | `installer/Solcord.Installer/Program.cs` | 700 | 47.7 KiB |
+| 17 | `installer/Solcord.Installer/Program.cs` | 746 | 50.5 KiB |
 | 18 | `src/betterdiscord/modules/solcord/fake-deafen.ts` | 687 | 32.8 KiB |
 | 19 | `src/common/solcord/v2-feature-models.ts` | 661 | 36.1 KiB |
 | 20 | `docs/audit/2026-11-07/file-coverage.csv` | 627 | 73.8 KiB |
