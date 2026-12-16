@@ -2,7 +2,7 @@
 
 ## 2.0.6 - Smoother, lighter, nothing clipped
 
-- Less work while Discord runs: under the same Discord-like page activity, Solcord's own script work drops from 8.4 ms to 0.9 ms per frame (about 9.6× less), and the style recalculation its stylesheets cause drops about 44× (4.6 s to 0.1 s over 400 frames in Chromium).
+- Less work while Discord runs: under the same Discord-like page activity, Solcord's own script work drops from 8.7 ms to 0.9 ms per frame (about 9.4× less), and the style recalculation its stylesheets cause drops about 39× (4.4 s to 0.1 s over 400 frames in Chromium).
   - Discord store lookups are cached instead of scanning every store on each call.
   - People & Spaces rescans only the server rail and DM list, does nothing when nothing is pinned, hidden or renamed, and caches server details for a minute.
   - The shared page observer checks each change once and ignores avatar and emoji image swaps.

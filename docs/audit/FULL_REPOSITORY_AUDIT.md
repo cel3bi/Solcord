@@ -15,8 +15,8 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 | Persistent tracked files | 773 |
 | Text files scanned | 760 |
 | Binary files classified | 13 |
-| Text lines scanned | 154,688 |
-| Custom Solcord lines | 72,306 |
+| Text lines scanned | 155,055 |
+| Custom Solcord lines | 72,673 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -53,11 +53,11 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 13 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |
-| 15 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
-| 16 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
-| 17 | `src/electron/main/modules/solcord-setup.ts` | 908 | 53.9 KiB |
-| 18 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
-| 19 | `docs/releases/2.0.6-performance.json` | 775 | 24.1 KiB |
+| 15 | `docs/releases/2.0.6-performance.json` | 1,142 | 32.8 KiB |
+| 16 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
+| 17 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
+| 18 | `src/electron/main/modules/solcord-setup.ts` | 908 | 53.9 KiB |
+| 19 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
 | 20 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
 
 ## Largest custom Solcord files
@@ -75,11 +75,11 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | 9 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
 | 10 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
 | 11 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
-| 12 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
-| 13 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
-| 14 | `src/electron/main/modules/solcord-setup.ts` | 908 | 53.9 KiB |
-| 15 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
-| 16 | `docs/releases/2.0.6-performance.json` | 775 | 24.1 KiB |
+| 12 | `docs/releases/2.0.6-performance.json` | 1,142 | 32.8 KiB |
+| 13 | `tests/solcord/fake-deafen.test.ts` | 948 | 51.4 KiB |
+| 14 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
+| 15 | `src/electron/main/modules/solcord-setup.ts` | 908 | 53.9 KiB |
+| 16 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
 | 17 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
 | 18 | `installer/Solcord.Installer/Program.cs` | 746 | 50.5 KiB |
 | 19 | `src/betterdiscord/modules/solcord/fake-deafen.ts` | 698 | 33.4 KiB |
