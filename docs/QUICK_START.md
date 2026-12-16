@@ -4,7 +4,7 @@ Getting Solcord running takes about a minute. You need Windows x64 and the norma
 
 ## 1. Download
 
-Download **[SolcordInstaller.exe](https://github.com/celubos/Solcord/releases/latest/download/SolcordInstaller.exe)** from the latest release.
+Download **[SolcordInstaller.exe](https://github.com/cel3bi/Solcord/releases/latest/download/SolcordInstaller.exe)** from the latest release.
 
 Solcord isn't code-signed yet, so Windows SmartScreen may say it doesn't recognize the app. If you downloaded it from the link above, choose **More info**, then **Run anyway**. Never turn off Windows security to install anything.
 
@@ -13,7 +13,7 @@ Solcord isn't code-signed yet, so Windows SmartScreen may say it doesn't recogni
 
 ### Check the download
 
-Download **[SHA256SUMS.txt](https://github.com/celubos/Solcord/releases/latest/download/SHA256SUMS.txt)** into the same folder, open PowerShell there, and run:
+Download **[SHA256SUMS.txt](https://github.com/cel3bi/Solcord/releases/latest/download/SHA256SUMS.txt)** into the same folder, open PowerShell there, and run:
 
 ```powershell
 Get-FileHash .\SolcordInstaller.exe -Algorithm SHA256

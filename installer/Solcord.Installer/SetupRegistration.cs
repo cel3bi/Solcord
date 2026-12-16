@@ -94,7 +94,7 @@ internal sealed class SetupRegistration
         key.SetValue("UninstallString", $"{quoted} --uninstall");
         key.SetValue("QuietUninstallString", $"{quoted} --uninstall --quiet");
         key.SetValue("ModifyPath", quoted);
-        key.SetValue("URLInfoAbout", "https://github.com/celubos/Solcord");
+        key.SetValue("URLInfoAbout", "https://github.com/cel3bi/Solcord");
         key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, new FileInfo(SetupExecutable).Length / 1024), RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         using (RegistryKey run = Registry.CurrentUser.CreateSubKey(_runKey, writable: true) ?? throw new InvalidOperationException("Windows did not open the sign-in programs list."))

@@ -21,7 +21,7 @@ jobs:
   publish:
     name: Publish verified immutable packages
     needs: verify
-    if: github.repository == 'celubos/Solcord' && github.ref == 'refs/heads/main'
+    if: github.repository == 'cel3bi/Solcord' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

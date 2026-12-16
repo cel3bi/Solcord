@@ -6,13 +6,13 @@
 
 **Discord, your way: themes, privacy controls, Message History, and a settings panel that explains itself.**
 
-[![Latest release](https://img.shields.io/github/v/release/celubos/Solcord?label=release&color=0d6b63)](https://github.com/celubos/Solcord/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/celubos/Solcord/total?color=0d6b63)](https://github.com/celubos/Solcord/releases)
-[![Checks](https://github.com/celubos/Solcord/actions/workflows/solcord-ci.yml/badge.svg)](https://github.com/celubos/Solcord/actions/workflows/solcord-ci.yml)
-[![License](https://img.shields.io/github/license/celubos/Solcord?color=0d6b63)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/cel3bi/Solcord?label=release&color=0d6b63)](https://github.com/cel3bi/Solcord/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/cel3bi/Solcord/total?color=0d6b63)](https://github.com/cel3bi/Solcord/releases)
+[![Checks](https://github.com/cel3bi/Solcord/actions/workflows/solcord-ci.yml/badge.svg)](https://github.com/cel3bi/Solcord/actions/workflows/solcord-ci.yml)
+[![License](https://img.shields.io/github/license/cel3bi/Solcord?color=0d6b63)](LICENSE)
 ![Windows](https://img.shields.io/badge/Windows-x64-0d6b63)
 
-### [⬇ Download Solcord for Windows](https://github.com/celubos/Solcord/releases/latest/download/SolcordInstaller.exe)
+### [⬇ Download Solcord for Windows](https://github.com/cel3bi/Solcord/releases/latest/download/SolcordInstaller.exe)
 
 [Quick start](docs/QUICK_START.md) · [User guide](docs/USER_GUIDE.md) · [Privacy](docs/SECURITY_AND_PRIVACY.md) · [Mac preview](docs/MACOS.md) · [Get help](SUPPORT.md)
 
@@ -22,7 +22,7 @@
 
 ## Install in three steps
 
-1. **Download** [SolcordInstaller.exe](https://github.com/celubos/Solcord/releases/latest/download/SolcordInstaller.exe).
+1. **Download** [SolcordInstaller.exe](https://github.com/cel3bi/Solcord/releases/latest/download/SolcordInstaller.exe).
 2. **Open it and choose Install Solcord.** If Discord is open, Setup asks before closing it for a moment.
 3. **Open Discord.** In **User Settings**, scroll to the bottom of the list and choose **Open Solcord Suite**.
 
@@ -97,7 +97,7 @@ More answers are in the [quick start](docs/QUICK_START.md#if-something-goes-wron
 You need Git and **Bun 1.4.0**; building the Windows installer also needs the **.NET 8 SDK**.
 
 ```sh
-git clone https://github.com/celubos/Solcord.git
+git clone https://github.com/cel3bi/Solcord.git
 cd Solcord
 bun install --frozen-lockfile
 bun run verify
@@ -108,4 +108,4 @@ See [Contributing](CONTRIBUTING.md) for tests, layout, and release checks, and t
 
 ## License and credit
 
-Solcord is maintained by [@celubos](https://github.com/celubos) and built on [BetterDiscord](https://github.com/BetterDiscord/BetterDiscord), whose history, contributors, Apache-2.0 license, `BdApi`, and add-on compatibility are kept. It's an independent project, not affiliated with Discord or BetterDiscord. See [LICENSE](LICENSE), [NOTICE](NOTICE), and the [provenance registry](docs/PROVENANCE_REGISTRY.md).
+Solcord is maintained by [@cel3bi](https://github.com/cel3bi) and built on [BetterDiscord](https://github.com/BetterDiscord/BetterDiscord), whose history, contributors, Apache-2.0 license, `BdApi`, and add-on compatibility are kept. It's an independent project, not affiliated with Discord or BetterDiscord. See [LICENSE](LICENSE), [NOTICE](NOTICE), and the [provenance registry](docs/PROVENANCE_REGISTRY.md).

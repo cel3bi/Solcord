@@ -2,7 +2,7 @@
 
 ## Repository identity
 
-- Fork: `celubos/Solcord`
+- Fork: `cel3bi/Solcord`
 - Upstream: `BetterDiscord/BetterDiscord`
 - Release and contribution branch: `main`
 - Upstream integration branch: `development`; keep it synchronized after a release

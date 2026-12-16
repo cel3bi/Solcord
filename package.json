@@ -3,9 +3,9 @@
     "version": "2.0.6",
     "description": "A reliability, privacy, and productivity fork of BetterDiscord with bounded Discord Activities compatibility.",
     "private": true,
-    "repository": {"type": "git", "url": "https://github.com/celubos/Solcord.git"},
-    "homepage": "https://github.com/celubos/Solcord#readme",
-    "bugs": {"url": "https://github.com/celubos/Solcord/issues"},
+    "repository": {"type": "git", "url": "https://github.com/cel3bi/Solcord.git"},
+    "homepage": "https://github.com/cel3bi/Solcord#readme",
+    "bugs": {"url": "https://github.com/cel3bi/Solcord/issues"},
     "packageManager": "bun@1.4.0",
     "type": "module",
     "scripts": {

@@ -7,7 +7,7 @@ Start from `main`. Keep fixes focused and preserve BetterDiscord's public APIs, 
 Install Git and the pinned **Bun 1.4.0** runtime. The **.NET 8 SDK** is needed only to build the Windows installer.
 
 ```sh
-git clone --branch main https://github.com/celubos/Solcord.git
+git clone --branch main https://github.com/cel3bi/Solcord.git
 cd Solcord
 git switch -c sol/your-change
 bun install --frozen-lockfile

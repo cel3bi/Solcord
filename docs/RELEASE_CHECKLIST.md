@@ -42,7 +42,7 @@ Use this checklist for the GitHub package workflow. The separate [acceptance-evi
 
 ## Publication and readback
 
-- [ ] A fresh stable decision is supported by recorded qualification and the owner's publication request. Unsigned Windows distribution uses the independently authenticated `celubos/Solcord` GitHub repository, exact-commit Actions builds and downloadable SHA-256 manifests; this is not code signing.
+- [ ] A fresh stable decision is supported by recorded qualification and the owner's publication request. Unsigned Windows distribution uses the independently authenticated `cel3bi/Solcord` GitHub repository, exact-commit Actions builds and downloadable SHA-256 manifests; this is not code signing.
 - [ ] The release workflow's source, Windows and both native Mac jobs all pass.
 - [ ] `prepare-solcord-release.ts` validates all source/version/architecture bindings and produces `release-package.json` plus `RELEASE-SHA256SUMS.txt`.
 - [ ] Review the final release copy and artifact inventory. GitHub's tag source archives identify the same immutable source revision.

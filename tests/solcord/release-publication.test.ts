@@ -41,12 +41,12 @@ function fixture() {
     const state: {tag: GitObject | null; annotated: Map<string, GitObject>; pages?: Release[][]; uploadFailAt: number; uploadCalls: number; corruptUpload: boolean; onReadRelease?: (release: Release) => void; onPublish?: (release: Release) => void;} = {
         tag: null, annotated: new Map(), uploadFailAt: 0, uploadCalls: 0, corruptUpload: false
     };
-    const makeRelease = (overrides: Partial<Release> = {}): Release => ({id: 17, draft: true, prerelease: LABEL.includes("-"), tag_name: LABEL, target_commitish: SOURCE, name: `Solcord ${LABEL.slice(1)}`, body: notes, upload_url: "https://uploads.github.com/repos/celubos/Solcord/releases/17/assets{?name,label}", html_url: `https://github.com/celubos/Solcord/releases/tag/${LABEL}`, assets: [], ...overrides});
+    const makeRelease = (overrides: Partial<Release> = {}): Release => ({id: 17, draft: true, prerelease: LABEL.includes("-"), tag_name: LABEL, target_commitish: SOURCE, name: `Solcord ${LABEL.slice(1)}`, body: notes, upload_url: "https://uploads.github.com/repos/cel3bi/Solcord/releases/17/assets{?name,label}", html_url: `https://github.com/cel3bi/Solcord/releases/tag/${LABEL}`, assets: [], ...overrides});
     const respond = (value: unknown, status = 200) => new Response(JSON.stringify(value), {status, headers: {"Content-Type": "application/json"}});
     const fetch = async (input: string | URL, init: RequestInit = {}) => {
         const url = new URL(input), method = init.method ?? "GET";
         if (!["https://api.github.com", "https://uploads.github.com"].includes(url.origin)) throw new Error("No external network is allowed in this test");
-        const endpoint = url.pathname.replace(/^\/repos\/celubos\/Solcord\//, "") + url.search;
+        const endpoint = url.pathname.replace(/^\/repos\/cel3bi\/Solcord\//, "") + url.search;
         const body = typeof init.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
         calls.push({method, endpoint, ...(body ? {body} : {})});
         if (url.origin === "https://uploads.github.com") {
@@ -75,7 +75,7 @@ function fixture() {
     };
     const publish = vm.compileFunction(code, ["createHash", "lstatSync", "readFileSync", "readdirSync", "path", "SOLCORD_PRODUCT_IDENTITY", "process", "fetch", "Bun"])(
         createHash, fs.lstatSync, fs.readFileSync, fs.readdirSync, path, SOLCORD_PRODUCT_IDENTITY,
-        {env: {GITHUB_REPOSITORY: "celubos/Solcord", GITHUB_SHA: SOURCE, GITHUB_REF: "refs/heads/main", GH_TOKEN: "controlled-test-only-token"}}, fetch, {file: (file: string) => ({controlledUploadFile: path.basename(file)})}
+        {env: {GITHUB_REPOSITORY: "cel3bi/Solcord", GITHUB_SHA: SOURCE, GITHUB_REF: "refs/heads/main", GH_TOKEN: "controlled-test-only-token"}}, fetch, {file: (file: string) => ({controlledUploadFile: path.basename(file)})}
     ) as (directory: string, sourceCommit: string) => Promise<string>;
     return {directory, notes, assets, releases, calls, state, makeRelease, publish: () => publish(directory, SOURCE), mutations: () => calls.filter(call => call.method !== "GET")};
 }

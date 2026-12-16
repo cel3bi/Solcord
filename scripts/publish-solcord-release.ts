@@ -5,7 +5,7 @@ import {lstatSync, readFileSync, readdirSync} from "node:fs";
 import path from "node:path";
 import {SOLCORD_PRODUCT_IDENTITY} from "../src/common/solcord/product-identity";
 
-const repository = "celubos/Solcord";
+const repository = "cel3bi/Solcord";
 type Asset = {name: string; size: number; digest: string | null;};
 type Release = {id: number; draft: boolean; prerelease: boolean; tag_name: string; target_commitish: string; name: string; body: string | null; upload_url: string; html_url: string; assets: Asset[];};
 type Manifest = {sourceCommit: string; candidateLabel: string; files: Array<{name: string; bytes: number; sha256: string;}>;};
