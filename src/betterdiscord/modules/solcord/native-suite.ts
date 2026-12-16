@@ -139,7 +139,11 @@ function solcordNodeBelongsToOwnedSurface(node: Node, memo?: Map<Element, boolea
     // Records in one batch share most ancestors; the memo answers each element once.
     const visited: Element[] = [];
     let owned = false;
-    while (element) {
+    // <html> and <body> carry Solcord's page-wide preferences (mode, density,
+    // motion), so they never make the page beneath them Solcord's own surface.
+    const pageRoot = document.documentElement;
+    const pageBody = document.body;
+    while (element && element !== pageRoot && element !== pageBody) {
         const known = memo?.get(element);
         if (known !== undefined) {
             owned = known;
@@ -166,9 +170,20 @@ function solcordAttributeChangeMatters(record: MutationRecord): boolean {
     return record.attributeName === "datetime" ? name === "time" : name === "audio" || name === "source" || name === "video";
 }
 
+/** Fired on document when the Accessibility Toolkit holds or releases motion. */
+export const SOLCORD_MOTION_HOLD_EVENT = "solcord-motion-hold";
+
 const SOLCORD_DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+let solcordDateFormatsBuiltAt = 0;
 /** Same text as toLocaleString(undefined, {dateStyle, timeStyle}) without building a formatter per timestamp. */
 function solcordFormatDate(date: Date, dateStyle: "short" | "medium" | "full", timeStyle: "short" | "medium" | "long"): string {
+    // A formatter keeps the time zone it was built in; rebuild at most once a minute
+    // so a system time-zone change reaches new timestamps.
+    const now = Date.now();
+    if (now - solcordDateFormatsBuiltAt > 60_000) {
+        SOLCORD_DATE_FORMATS.clear();
+        solcordDateFormatsBuiltAt = now;
+    }
     const key = `${dateStyle}|${timeStyle}`;
     let format = SOLCORD_DATE_FORMATS.get(key);
     if (!format) {
@@ -1277,6 +1292,18 @@ this.#scope.listen(document, "input", event => {
                 ? `Ready — ${missing.join(" and ")} will appear when its matching speaking or stream-viewer context exists.`
                 : "A live call snapshot proved duration, speaking presence, and exposed stream viewers using loaded stores only.", providers);
         };
+        // The call timer ticks only while connected; outside a call nothing wakes up.
+        let releaseCallTimer: (() => void) | undefined;
+        const followCallTimer = (connected: boolean) => {
+            if (connected && !releaseCallTimer && providers.includes("CallTimeCounter")) {
+                const handle = globalThis.setInterval(() => this.#renderCallBadge(Boolean(this.#call?.summary().connected)), 1_000);
+                releaseCallTimer = this.#scope.own(() => globalThis.clearInterval(handle), "interval");
+            }
+            else if (!connected && releaseCallTimer) {
+                releaseCallTimer();
+                releaseCallTimer = undefined;
+            }
+        };
         const sync = () => {
             if (adapterFailed) return;
             try {
@@ -1287,6 +1314,7 @@ this.#scope.listen(document, "input", event => {
                 this.#updateAudioConsoleCallState(value);
                 this.#renderCallBadge(Boolean(value));
                 this.#renderCallPresence(Boolean(value));
+                followCallTimer(Boolean(value));
             }
             catch {
                 adapterFailed = true;
@@ -1302,6 +1330,7 @@ this.#scope.listen(document, "input", event => {
                 catch {/* The owning disposal scope retains cleanup ownership. */}
                 releaseSubscription = undefined;
                 this.#call?.clear();
+                followCallTimer(false);
                 this.#renderCallBadge(false);
                 this.#renderCallPresence(false);
                 this.#setStatus("call-context", "unsupported", "Discord's live call snapshot drifted; Call Context stopped without affecting voice or navigation.", providers);
@@ -1310,7 +1339,6 @@ this.#scope.listen(document, "input", event => {
         try {
             const unsubscribe = this.#adapter.subscribeCall?.(sync);
             if (unsubscribe) releaseSubscription = this.#scope.own(unsubscribe, "listener");
-            if (providers.includes("CallTimeCounter")) this.#scope.interval(() => this.#renderCallBadge(Boolean(this.#call?.summary().connected)), 1_000);
             if (providers.includes("VoiceActivity") && this.#adapter.voiceActivityAvailable) {
                 // Rows that mount or change may need a badge; only those rows are checked.
                 this.#registerDomSync(roots => this.#renderCallPresence(Boolean(this.#call?.summary().connected), roots), "[class*='panels'],[class*='voice'],[class*='call'],[data-list-item-id*='members-'],[data-list-item-id*='private-channels'],[data-list-item-id*='people']");
@@ -1613,8 +1641,8 @@ this.#scope.listen(document, "input", event => {
         const local = this.#localTranslation.snapshot();
         const selected = this.#adapter.translationPreferences?.provider ?? "off";
         if (local.phase !== "unsupported") {
-            this.#setStatus("translation-desk", selected === "local" ? "degraded" : "ready", selected === "local"
-                ? "Local engine detected. Translation Desk checks the selected language pair before enabling a request."
+            this.#setStatus("translation-desk", "ready", selected === "local"
+                ? "On-device translation is available. Each language pair is checked before its first request."
                 : selected === "off"
                     ? "Ready — provider off. The on-device engine is available; no provider runs until one is selected."
                     : "The selected external provider is ready for reviewed requests; the on-device engine remains available as the private option.", providers);
@@ -1978,6 +2006,11 @@ this.#scope.listen(document, "input", event => {
             }
             document.body.append(container);
             scope.own(() => container.remove(), "element");
+            // Like the canvas fields, particles hold still while Discord is not the focused window.
+            const hold = () => {container.dataset.solcordAmbientHeld = "true";};
+            if (typeof document.hasFocus === "function" && !document.hasFocus()) hold();
+            scope.listen(globalThis, "blur", hold);
+            scope.listen(globalThis, "focus", () => {delete container.dataset.solcordAmbientHeld;});
         }
         const effectLabel: Readonly<Record<typeof motionPreferences.effect, string>> = {
             "off": "Off",
@@ -2255,7 +2288,10 @@ this.#scope.listen(document, "input", event => {
         let timer = 0;
         let frame = 0;
         let costPenalty = 1;
-        const active = () => !document.hidden && document.visibilityState !== "hidden" && (typeof document.hasFocus !== "function" || document.hasFocus());
+        // The Accessibility Toolkit's reduced motion holds every field as well.
+        const active = () => !document.hidden && document.visibilityState !== "hidden"
+            && !document.documentElement.hasAttribute("data-solcord-toolkit-reduced-motion")
+            && (typeof document.hasFocus !== "function" || document.hasFocus());
         const cancelPending = () => {
             if (timer) globalThis.clearTimeout(timer);
             if (frame) cancelAnimationFrame(frame);
@@ -2285,6 +2321,7 @@ this.#scope.listen(document, "input", event => {
         const pause = () => cancelPending();
         const resume = () => schedule();
         scope.listen(document, "visibilitychange", () => active() ? resume() : pause());
+        scope.listen(document, SOLCORD_MOTION_HOLD_EVENT, () => active() ? resume() : pause());
         scope.listen(globalThis, "focus", resume);
         scope.listen(globalThis, "blur", pause);
         scope.own(() => {

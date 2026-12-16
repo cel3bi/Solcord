@@ -9,7 +9,7 @@
 /* A field lives behind #app-mount. Only open the native workspace layers
  * above it, never floating surfaces or individual media tiles. The leaf
  * checks make changed Discord layouts fall back to their ordinary paint. */
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount :is(
+html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"], [data-solcord-toolkit-reduced-motion]) body:has(> [data-solcord-ambient-effect]) #app-mount :is(
 [class*="appAsidePanelWrapper_"],
 [data-app-not-dev-tools],
 [class*="app_"],
@@ -25,11 +25,11 @@ html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="red
     background-color: transparent !important;
 }
 
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount [class*="app_"]:has(> [class*="layers_"] [data-layer="base"]) > [class*="bg_"] {
+html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"], [data-solcord-toolkit-reduced-motion]) body:has(> [data-solcord-ambient-effect]) #app-mount [class*="app_"]:has(> [class*="layers_"] [data-layer="base"]) > [class*="bg_"] {
     background-color: transparent !important;
 }
 
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount [data-layer="base"] :is(
+html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"], [data-solcord-toolkit-reduced-motion]) body:has(> [data-solcord-ambient-effect]) #app-mount [data-layer="base"] :is(
 [class*="peopleColumn_"],
 [class*="peopleList_"],
 [class*="nowPlayingColumn_"],
@@ -42,6 +42,6 @@ html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="red
     background-color: transparent !important;
 }
 
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount [data-layer="base"] :is([class*="sidebarList_"], [class*="privateChannels_"], [class*="guilds_"], [class*="membersWrap_"]) > [class*="scroller_"] {
+html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"], [data-solcord-toolkit-reduced-motion]) body:has(> [data-solcord-ambient-effect]) #app-mount [data-layer="base"] :is([class*="sidebarList_"], [class*="privateChannels_"], [class*="guilds_"], [class*="membersWrap_"]) > [class*="scroller_"] {
     background-color: transparent !important;
 }

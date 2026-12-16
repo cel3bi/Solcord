@@ -738,6 +738,43 @@ describe("Solcord setup transaction security", () => {
         expect(fs.existsSync(changed)).toBeFalse();
     });
 
+    test("rolling back an earlier release's setup still removes a theme that startup carried forward", async () => {
+        const setup = new SolcordSetupTransactions();
+        const applied = await setup.apply({selectedAddons: [], selectedTheme: "solcord-default"});
+        await setup.acknowledge(applied.transactionId);
+        // Recast the completed setup as one an earlier release made: its theme file
+        // and journal record hold that release's exact shipped bytes.
+        const legacyContent = readLegacyDefaultThemeFixture();
+        const legacySha = crypto.createHash("sha256").update(legacyContent).digest("hex");
+        const target = path.join(appDataPath, "BetterDiscord", "themes", "Solcord-Default.theme.css");
+        fs.writeFileSync(target, legacyContent, "utf8");
+        const journalRoot = path.join(appDataPath, "BetterDiscord", "solcord-transactions-v1");
+        const journalFile = path.join(journalRoot, `${applied.transactionId}.json`);
+        const journal = JSON.parse(fs.readFileSync(journalFile, "utf8")) as {added: Array<{fileName: string; sha256: string;}>;};
+        journal.added.find(file => file.fileName === "Solcord-Default.theme.css")!.sha256 = legacySha;
+        const serialized = `${JSON.stringify(journal, null, 2)}\n`;
+        fs.writeFileSync(journalFile, serialized, "utf8");
+        for (const name of fs.readdirSync(journalRoot).filter(entry => entry.endsWith(".receipt.json"))) {
+            const receiptFile = path.join(journalRoot, name);
+            const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8")) as {file?: {fileName: string; sha256: string;};};
+            if (receipt.file?.fileName !== "Solcord-Default.theme.css") continue;
+            receipt.file.sha256 = legacySha;
+            fs.writeFileSync(receiptFile, `${JSON.stringify(receipt, null, 2)}\n`, "utf8");
+        }
+        fs.writeFileSync(path.join(journalRoot, `${applied.transactionId}.complete`), `${crypto.createHash("sha256").update(serialized).digest("hex")}\n`, "utf8");
+
+        new SolcordSetupTransactions().carryShippedThemesForward();
+        const reviewed = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-Default.theme.css")!;
+        expect(fs.readFileSync(target, "utf8")).toBe(reviewed.content);
+        const edited = path.join(appDataPath, "BetterDiscord", "themes", "Solcord-Workshop.theme.css");
+        fs.appendFileSync(edited, "\n/* owner change */\n", "utf8");
+
+        const rollback = await new SolcordSetupTransactions().rollback(applied.transactionId);
+        expect(fs.existsSync(target)).toBeFalse();
+        expect(rollback.preserved.map(file => file.fileName)).toEqual(["Solcord-Workshop.theme.css"]);
+        expect(fs.readFileSync(edited, "utf8")).toContain("owner change");
+    });
+
     test("replaces only the exact malformed Solcord v1 theme and restores it on rollback", async () => {
         const themesRoot = path.join(appDataPath, "BetterDiscord", "themes");
         fs.mkdirSync(themesRoot, {recursive: true});
@@ -769,6 +806,12 @@ describe("Solcord setup transaction security", () => {
         fs.writeFileSync(shipped, legacyContent, {encoding: "utf8", flag: "wx"});
         fs.writeFileSync(edited, `${legacyContent}\n/* owner change */\n`, {encoding: "utf8", flag: "wx"});
 
+        // The audit alone reports the old file and never rewrites a watched theme.
+        const before = await new SolcordSetupTransactions().auditIntegrity();
+        expect(fs.readFileSync(shipped, "utf8")).toBe(legacyContent);
+        const defaultName = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-Default.theme.css")!.name;
+        expect(before.find(record => record.kind === "theme" && record.name === defaultName)?.status).toBe("mismatch");
+        new SolcordSetupTransactions().carryShippedThemesForward();
         const records = await new SolcordSetupTransactions().auditIntegrity();
         const reviewed = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-Default.theme.css")!;
         expect(fs.readFileSync(shipped, "utf8")).toBe(reviewed.content);
@@ -777,6 +820,31 @@ describe("Solcord setup transaction security", () => {
         const obsidian = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-ObsidianThread.theme.css")!;
         expect(records.find(record => record.kind === "theme" && record.name === obsidian.name)?.status).toBe("mismatch");
         expect(fs.readdirSync(themesRoot).filter(file => file.endsWith(".tmp"))).toHaveLength(0);
+    });
+
+    test("startup carries an unedited shipped theme forward before the renderer reads it, without an audit", () => {
+        const themesRoot = path.join(appDataPath, "BetterDiscord", "themes");
+        fs.mkdirSync(themesRoot, {recursive: true});
+        const legacyContent = readLegacyDefaultThemeFixture();
+        const shipped = path.join(themesRoot, "Solcord-Default.theme.css");
+        const edited = path.join(themesRoot, "Solcord-CarbonEmber.theme.css");
+        const owner = path.join(themesRoot, "Owner.theme.css");
+        fs.writeFileSync(shipped, legacyContent, {encoding: "utf8", flag: "wx"});
+        fs.writeFileSync(edited, `${legacyContent}/* tuned */`, {encoding: "utf8", flag: "wx"});
+        fs.writeFileSync(owner, legacyContent, {encoding: "utf8", flag: "wx"});
+
+        new SolcordSetupTransactions().carryShippedThemesForward();
+        const reviewed = SOLCORD_RUNTIME_THEMES.find(theme => theme.fileName === "Solcord-Default.theme.css")!;
+        expect(fs.readFileSync(shipped, "utf8")).toBe(reviewed.content);
+        expect(fs.readFileSync(edited, "utf8")).toBe(`${legacyContent}/* tuned */`);
+        expect(fs.readFileSync(owner, "utf8")).toBe(legacyContent);
+        expect(fs.readdirSync(themesRoot).filter(file => file.endsWith(".tmp"))).toHaveLength(0);
+
+        // Nothing to carry: a second start and a missing themes folder are both no-ops.
+        new SolcordSetupTransactions().carryShippedThemesForward();
+        expect(fs.readFileSync(shipped, "utf8")).toBe(reviewed.content);
+        fs.rmSync(themesRoot, {recursive: true, force: true});
+        expect(() => new SolcordSetupTransactions().carryShippedThemesForward()).not.toThrow();
     });
 
     test("recognizes every exact owner-installed v1.1 theme hash without widening filename or hash policy", () => {

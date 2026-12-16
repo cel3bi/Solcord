@@ -12,7 +12,7 @@ The source delivery branch is `main`; `development` remains the upstream integra
 
 ## What changed
 
-2.0.6 makes Solcord lighter while Discord runs, animates arrivals instead of every scrolled row, gives each theme its own motion, and stops clipping rows, unread pills and badges; unedited themes move to the new version on their own. See the [2.0.6 release notes](releases/2.0.6.md).
+2.0.6 makes Solcord lighter while Discord runs and nearly silent while it sits idle, animates arrivals instead of every scrolled row, gives each theme its own motion, stops clipping rows, unread pills and badges, and decorates new messages and rows again as they arrive; unedited themes move to the new version on their own and stay on. See the [2.0.6 release notes](releases/2.0.6.md).
 
 ### 2.0.5
 

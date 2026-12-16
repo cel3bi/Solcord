@@ -45,7 +45,7 @@ import {normalizeSolcordReturnRoute, SolcordReturnLaterJournal, SolcordReturnRou
 import {filterSolcordCommands} from "@common/solcord/command-deck";
 import {currentSolcordPeopleObjectId, resolveSolcordPeopleObject, type SolcordPeopleObjectResolution} from "@common/solcord/people-spaces";
 import {audienceGuardHealthMaturity, isAudienceGuardStartAction, isAudienceGuardStopAction, normalizeAudienceGuardEntries, normalizeAudienceGuardPrivatePolicy, SolcordStreamAudienceGuard, type SolcordAudienceGuardArmReadiness, type SolcordAudienceGuardPrivatePolicy, type SolcordAudienceGuardStatus} from "./stream-audience-guard";
-import {resolveSolcordRelationshipReader, resolveSolcordSpeakingReader, SolcordNativeSuiteController, subscribeSolcordChangeStores, type SolcordNativeSuiteAdapter, type SolcordNativeSuiteStatus} from "./native-suite";
+import {resolveSolcordRelationshipReader, resolveSolcordSpeakingReader, SOLCORD_MOTION_HOLD_EVENT, SolcordNativeSuiteController, subscribeSolcordChangeStores, type SolcordNativeSuiteAdapter, type SolcordNativeSuiteStatus} from "./native-suite";
 import {resolveCachedVoiceHealthCapability} from "./voice-health";
 import {normalizeSolcordVoiceStateIds, resolveSolcordLocalVolumeAction, resolveSolcordStreamingReaders, resolveSolcordVoiceChannelReader, resolveSolcordVoiceNoteCapture, resolveSolcordVoiceStateReader} from "./voice-adapter-capabilities";
 import {SolcordBaselineSuite, type SolcordBaselineSuiteStatus} from "./baseline-suite";
@@ -4129,8 +4129,12 @@ class SolcordRuntimeStore extends Store {
     }
 
     async #startActivityBridge(scope: SolcordDisposalScope): Promise<void> {
+        // A restart replaced the status with "Starting"; the first reading must be written.
+        this.#activityHealthSignature = "";
         await this.#refreshActivityHealth();
-        scope.interval(() => void this.#refreshActivityHealth(), 10_000);
+        // The ledger is read in the Control Center; skip polls while Discord is hidden.
+        scope.interval(() => {if (!document.hidden) void this.#refreshActivityHealth();}, 10_000);
+        scope.listen(document, "visibilitychange", () => {if (!document.hidden) void this.#refreshActivityHealth();});
     }
 
     async #refreshActivityHealth(): Promise<void> {
@@ -4570,7 +4574,16 @@ class SolcordRuntimeStore extends Store {
         ];
         document.documentElement.classList.add("solcord-keyboard-focus");
         scope.own(() => document.documentElement.classList.remove("solcord-keyboard-focus"), "other");
-        if (values.reducedMotion === true) rules.push(`html.solcord-keyboard-focus *, html.solcord-keyboard-focus *::before, html.solcord-keyboard-focus *::after {animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;}`);
+        if (values.reducedMotion === true) {
+            rules.push(`html.solcord-keyboard-focus *, html.solcord-keyboard-focus *::before, html.solcord-keyboard-focus *::after {animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;}`);
+            // Animated background fields draw in script, so they are held explicitly.
+            document.documentElement.dataset.solcordToolkitReducedMotion = "true";
+            document.dispatchEvent(new Event(SOLCORD_MOTION_HOLD_EVENT));
+            scope.own(() => {
+                delete document.documentElement.dataset.solcordToolkitReducedMotion;
+                document.dispatchEvent(new Event(SOLCORD_MOTION_HOLD_EVENT));
+            }, "other");
+        }
         if (values.roleContrast === true) rules.push(`[class*="roleColor"] {text-shadow: 0 0 1px currentColor, 0 0 2px var(--background-base-lowest) !important;}`);
         const width = Number(values.readingWidth) || 0;
         if (width >= 480) rules.push(`[class*="messagesWrapper"] [class*="messageListItem"] {max-width: ${Math.min(width, 1_200)}px;}`);
@@ -4752,6 +4765,8 @@ class SolcordRuntimeStore extends Store {
             work = work.then(run, run).then(() => undefined, error => {
                 if (scope.disposed) return;
                 this.#friendWatchPersistent = false;
+                // The next successful pass must replace this message even with no new events.
+                lastHealth = "";
                 this.#setHealth("friend-watch", {maturity: "preview", detail: `Relationship reconciliation failed closed (${errorName(error)}); the next bounded reconciliation may retry.`});
                 this.emitChange();
             });

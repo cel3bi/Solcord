@@ -253,6 +253,8 @@ export class SolcordBaselineSuite {
         // second, but the panel only grows when a call starts. Re-place at most once a
         // second, and at once after a resize.
         let lastPlacement = Number.NEGATIVE_INFINITY;
+        // A change inside the throttle window still gets one placement when it ends.
+        let trailingPlacement = 0;
         const scan = () => {
             if (suspended) return;
             for (const region of collapsed) {
@@ -269,7 +271,17 @@ export class SolcordBaselineSuite {
                 this.#setRuntimeIssue(`layout:${region}`);
             }
             const now = performance.now();
-            if (now - lastPlacement < 1_000) return;
+            if (now - lastPlacement < 1_000) {
+                if (!trailingPlacement) {
+                    trailingPlacement = scope.timeout(() => {
+                        trailingPlacement = 0;
+                        if (suspended) return;
+                        lastPlacement = performance.now();
+                        placeRestore();
+                    }, Math.ceil(1_000 - (now - lastPlacement)));
+                }
+                return;
+            }
             lastPlacement = now;
             placeRestore();
         };

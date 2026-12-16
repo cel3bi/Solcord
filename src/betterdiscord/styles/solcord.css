@@ -472,11 +472,16 @@ html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="
     z-index: 0 !important;
 }
 
+[data-solcord-ambient-held] > * {
+    animation-play-state: paused !important;
+}
+
 /* The rules that open Discord's workspace layers over an ambient field live in
  * solcord-ambient.css and are injected only while a field is mounted. */
 
 html[data-solcord-ambient-motion="false"] [data-solcord-ambient-effect],
-html[data-solcord-effective-motion="reduced"] [data-solcord-ambient-effect] {
+html[data-solcord-effective-motion="reduced"] [data-solcord-ambient-effect],
+html[data-solcord-toolkit-reduced-motion] [data-solcord-ambient-effect] {
     display: none !important;
     visibility: hidden !important;
     animation: none !important;
@@ -562,6 +567,8 @@ html[data-solcord-effective-motion="subtle"] .solcord-panel :is(button, input, s
 .solcord-pulse-danger { border-left-color: var(--sc-danger); }
 .solcord-appearance-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sc-space-3); }
 .solcord-appearance-controls label { display: grid; gap: 5px; color: var(--sc-muted); font-size: 12px; }
+.solcord-appearance-controls > .solcord-ambient-paused-hint { grid-column: 1 / -1; margin: 0; }
+.solcord-ambient-paused-hint .solcord-text-button { min-height: 0; }
 .solcord-effect-color { display: grid; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; }
 .solcord-effect-color legend { margin-bottom: 6px; padding: 0; color: var(--sc-muted); font-size: 12px; }
 .solcord-effect-color > div { display: flex; flex-wrap: wrap; gap: 7px; }

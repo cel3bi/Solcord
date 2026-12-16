@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {afterEach, describe, expect, spyOn, test} from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
 
 import {
     analyzeSolcordVoiceNote,
@@ -355,7 +357,7 @@ value: class {
         controllers.push({controller: active, scope: activeScope});
         const activeStatus = Object.fromEntries(active.statuses().map(item => [item.id, item.maturity]));
         expect(activeStatus["audio-console"]).toBe("ready");
-        expect(activeStatus["translation-desk"]).toBe("degraded");
+        expect(activeStatus["translation-desk"]).toBe("ready");
         await expect(active.translateLocally("en", "es", "hello")).resolves.toBe("local:hello");
         expect(active.providerReady("BetterVolume")).toBeFalse();
         expect(active.providerAvailable("BetterVolume")).toBeTrue();
@@ -1134,6 +1136,50 @@ value: class {
         controller.dispose();
         scope.dispose();
         expect(document.querySelector("[data-solcord-ambient-effect]")).toBeNull();
+    });
+
+    test("the Accessibility Toolkit's reduced motion holds a running field and releases it", () => {
+        const originalContext = HTMLCanvasElement.prototype.getContext;
+        const originalFrame = globalThis.requestAnimationFrame;
+        const originalCancel = globalThis.cancelAnimationFrame;
+        const originalTimeout = globalThis.setTimeout;
+        const originalClearTimeout = globalThis.clearTimeout;
+        let pendingTimers = 0;
+        let scheduled = 0;
+        const context = {globalAlpha: 1, globalCompositeOperation: "source-over", fillStyle: "", strokeStyle: "", lineWidth: 1, setTransform() {}, save() {}, restore() {}, fillRect() {}, beginPath() {}, moveTo() {}, quadraticCurveTo() {}, stroke() {}} as unknown as CanvasRenderingContext2D;
+        HTMLCanvasElement.prototype.getContext = (() => context) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+        globalThis.requestAnimationFrame = () => 31;
+        globalThis.cancelAnimationFrame = () => {};
+        globalThis.setTimeout = (() => {pendingTimers++; scheduled++; return 29;}) as unknown as typeof globalThis.setTimeout;
+        globalThis.clearTimeout = ((handle: number) => {if (handle === 29) pendingTimers--;}) as typeof globalThis.clearTimeout;
+        try {
+            const scope = new SolcordDisposalScope();
+            const controller = new SolcordNativeSuiteController(scope, {DiscordEffects: true}, {motionPreferences: {effect: "field", particleCount: 10, color: "#abcdef", opacityPercent: 38, speedPercent: 100, starAngleDegrees: 0, surfaces: {messages: true, channels: true, servers: true, members: true, modals: true, popouts: true, settings: true, tooltips: true, threads: true}}});
+            controller.start();
+            controllers.push({controller, scope});
+            expect(pendingTimers).toBe(1);
+            document.documentElement.dataset.solcordToolkitReducedMotion = "true";
+            document.dispatchEvent(new Event("solcord-motion-hold"));
+            expect(pendingTimers).toBe(0);
+            const held = scheduled;
+            globalThis.dispatchEvent(new Event("focus"));
+            expect(scheduled).toBe(held);
+            delete document.documentElement.dataset.solcordToolkitReducedMotion;
+            document.dispatchEvent(new Event("solcord-motion-hold"));
+            expect(pendingTimers).toBe(1);
+            const css = fs.readFileSync(path.join(import.meta.dir, "../../src/betterdiscord/styles/solcord.css"), "utf8");
+            expect(css).toContain("html[data-solcord-toolkit-reduced-motion] [data-solcord-ambient-effect]");
+            controller.dispose();
+            scope.dispose();
+        }
+        finally {
+            delete document.documentElement.dataset.solcordToolkitReducedMotion;
+            HTMLCanvasElement.prototype.getContext = originalContext;
+            globalThis.requestAnimationFrame = originalFrame;
+            globalThis.cancelAnimationFrame = originalCancel;
+            globalThis.setTimeout = originalTimeout;
+            globalThis.clearTimeout = originalClearTimeout;
+        }
     });
 
     test("mounts the owner-approved SOL flow canvas and cancels paced work on teardown", () => {

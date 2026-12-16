@@ -230,6 +230,18 @@ describe("production Solcord Control Center React tree with controlled host inte
         expect(writes).toEqual(["preferences"]); expect(state.productPreferences.privacy.profile).toBe("strict");
     });
 
+    test("a selected animated background that the motion policy keeps off says so and offers the change that runs it", async () => {
+        state.productPreferences.performanceProfile = "balanced";
+        state.productPreferences.appearance.motion = "follow-system";
+        state.productPreferences.nativeSuite.motion.effect = "field";
+        const host = await mount(); await navigate(host, "Appearance & Accessibility");
+        expect(host.querySelector(".solcord-ambient-paused-hint")?.textContent).toContain("Paused");
+        await act(async () => button(host, "Set Motion to Full").click());
+        expect(state.productPreferences.appearance.motion as string).toBe("full");
+        expect(host.querySelector(".solcord-ambient-paused-hint")).toBeNull();
+        expect(writes).toEqual(["preferences"]); expect(state.productPreferences.privacy.profile).toBe("strict");
+    });
+
     test("the due reminder pulse opens the workspace containing the actionable reminder", async () => {
         reminders = [{id: "reminder-fixture", label: "Controlled reminder", dueAt: Date.now() - 1000, createdAt: 1, route: "/channels/@me/fixture"}];
         const host = await mount();

@@ -22,7 +22,20 @@
   - The server rail keeps Discord's exact width in every theme, so unread pills and badges are no longer cut.
   - Comfortable density keeps Discord's row heights.
   - Theme rows no longer add margins or minimum heights inside fixed-height lists.
-- Updating keeps your theme: an unedited theme from an earlier Solcord version moves to the new version automatically instead of being switched off.
+- Updating keeps your theme: an unedited theme from an earlier Solcord version moves to the new version before Discord opens, so it stays on instead of being switched off as changed. Rolling back an older setup still removes it.
+- Nothing runs in the background without a reason:
+  - The call timer ticks only during a call, not every second all day.
+  - Snow, rain and ember backgrounds hold still while Discord is not the focused window, like the canvas backgrounds already did.
+  - The Accessibility Toolkit's Reduced motion also stops animated backgrounds.
+  - Activity Bridge skips its status check while Discord is hidden.
+  - With every feature on and no call, Solcord's idle work drops from 72 to 12 wake-ups a minute.
+- Fixes:
+  - New messages, DM rows and member rows are decorated again as they arrive (complete timestamps, voice badges, pinned DMs after Discord redraws a list). Solcord's own page-wide settings were making every change look like its own.
+  - Translation Desk shows Ready when the on-device translator is available, instead of Degraded.
+  - Appearance says when the chosen animated background is paused by your Motion or performance setting, with a one-click way to run it.
+  - Layout Collapse's "Show hidden panels" button moves when the account panel grows during a quiet moment.
+  - Activity Bridge and Friend Watch status text no longer sticks on "Starting" or on an old error.
+  - Complete timestamps follow a system time-zone change within a minute.
 
 ## 2.0.5 - Ready for Discord's Rust launcher
 

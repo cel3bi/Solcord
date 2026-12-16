@@ -1397,6 +1397,14 @@ function AppearanceWorkspace() {
         const current = SolcordSettings.slice("productPreferences");
         return persist({...current, nativeSuite: {...current.nativeSuite, motion: {...current.nativeSuite.motion, ...next}}});
     };
+    const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const ambientSelected = preferences.nativeSuite.motion.effect !== "off" && preferences.nativeSuite.motion.effect !== "signal";
+    const ambientPaused = ambientSelected && !resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs).ambientEffects;
+    const ambientPausedReason = reducedByOs || appearance.motion === "reduced"
+        ? "Paused while motion is reduced."
+        : preferences.performanceProfile === "lean"
+            ? "Paused by the Lean performance profile."
+            : "Paused: this performance profile keeps animated backgrounds off unless Motion is Full.";
     const updateAnimatedBackground = (effect: typeof preferences.nativeSuite.motion.effect) => {
         const ambient = effect !== "off" && effect !== "signal";
         const motion = ambient && appearance.motion !== "reduced" ? "full" : appearance.motion;
@@ -1414,6 +1422,7 @@ function AppearanceWorkspace() {
                 <label>Density<select value={appearance.density} onChange={event => update({...appearance, density: event.currentTarget.value as SolcordAppearancePreferences["density"]})}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
                 <label>Motion<select value={appearance.motion} onChange={event => update({...appearance, motion: event.currentTarget.value as SolcordAppearancePreferences["motion"]})}><option value="follow-system">Use performance profile</option><option value="full">Full</option><option value="subtle">Subtle</option><option value="reduced">Reduced</option></select></label>
                 <label>Animated background<select value={preferences.nativeSuite.motion.effect === "stars" ? "field" : preferences.nativeSuite.motion.effect} onChange={event => updateAnimatedBackground(event.currentTarget.value as typeof preferences.nativeSuite.motion.effect)}><option value="off">Off</option><option value="field">SOL Flow</option><option value="work-field">Work Field</option><option value="embers">Ember Drift</option><option value="snow">Quiet Snow</option><option value="rain">Signal Rain</option><option value="signal">Click Signal only</option></select></label>
+                {ambientPaused && <p className="solcord-key-hint solcord-ambient-paused-hint" role="note">{ambientPausedReason}{appearance.motion !== "reduced" && !reducedByOs && preferences.performanceProfile !== "lean" && <> <button type="button" className="solcord-text-button" onClick={() => update({...appearance, motion: "full"})}>Set Motion to Full</button></>}</p>}
                 {preferences.nativeSuite.motion.effect !== "off" && preferences.nativeSuite.motion.effect !== "signal" && <PreferenceSlider label="Effect amount" min={1} max={24} value={preferences.nativeSuite.motion.particleCount} onCommit={particleCount => updateMotionEffect({particleCount})} />}
                 {preferences.nativeSuite.motion.effect !== "off" && <fieldset className="solcord-effect-color">
                     <legend>Effect color</legend>

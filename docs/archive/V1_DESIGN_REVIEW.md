@@ -2,7 +2,7 @@
 
 > Historical design review. This does not certify the current interface.
 
-The productization wave was scanned with the local `anti-ai-slop-triage` detector against the README, visual contract, checkpoint, Solcord settings UI, styles, and installer. Six lexical/design candidates were reviewed manually.
+The productization wave was scanned with a local wording and design-pattern checker against the README, visual contract, checkpoint, Solcord settings UI, styles, and installer. Six lexical/design candidates were reviewed manually.
 
 | Candidate | Disposition | Reason |
 | --- | --- | --- |

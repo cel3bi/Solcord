@@ -125,6 +125,27 @@ describe("Solcord baseline exact-client DOM adapters", () => {
         suite.stop();
     });
 
+    test("a panel that grows inside the placement throttle still moves recovery once the window ends", async () => {
+        document.body.innerHTML = `<div id="app-mount"><aside aria-label="Members"><div data-list-id="members-fixture"></div></aside><section class="panels_fixture"><button>Settings</button></section></div>`;
+        const panel = document.querySelector<HTMLElement>(".panels_fixture")!;
+        let height = 74;
+        panel.getBoundingClientRect = () => ({x: 0, y: window.innerHeight - height, left: 0, top: window.innerHeight - height, right: 310, bottom: window.innerHeight, width: 310, height, toJSON() {return {};}});
+        const suite = new SolcordBaselineSuite({});
+        suite.start({...defaultSolcordProductPreferences().baseline, layoutCollapse: true, collapsedRegions: ["members"]});
+        try {
+            const restore = document.querySelector<HTMLButtonElement>(".solcord-layout-restore")!;
+            expect(restore.style.bottom).toBe("86px");
+            // A call starts: the account panel grows and Discord adds a row, then goes quiet.
+            height = 180;
+            panel.append(document.createElement("div"));
+            const deadline = Date.now() + 1_600;
+            while (restore.style.bottom !== "192px" && Date.now() < deadline) await new Promise<void>(resolve => setTimeout(resolve, 25));
+            expect(restore.style.bottom).toBe("192px");
+        }
+        finally {suite.stop();}
+        expect(suite.status().resources).toEqual({});
+    });
+
     test("positions recovery above the measured account/call controls and reconciles resize without duplication", async () => {
         document.body.innerHTML = `<div id="app-mount"><aside aria-label="Members"><div data-list-id="members-fixture"></div></aside><section class="panels_fixture"><button>Settings</button></section></div>`;
         const panel = document.querySelector<HTMLElement>(".panels_fixture")!;

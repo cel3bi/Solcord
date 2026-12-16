@@ -355,12 +355,21 @@ export class SolcordSetupTransactions {
             const records: SetupIntegrityRecord[] = [];
             for (const candidate of SOLCORD_RUNTIME_ADDONS) records.push(this.#auditCandidate("addon", candidate.name, "plugin", candidate.fileName, candidate.sourceSha256));
             for (const candidate of SOLCORD_RUNTIME_DEPENDENCIES) records.push(this.#auditCandidate("dependency", candidate.name, "plugin", candidate.fileName, candidate.sourceSha256));
-            for (const candidate of SOLCORD_RUNTIME_THEMES) {
-                this.#carryShippedThemeForward(candidate);
-                records.push(this.#auditCandidate("theme", candidate.name, "theme", candidate.fileName, candidate.sourceSha256));
-            }
+            // Themes are carried forward once at startup, before Discord's window
+            // watches the folder; the audit only reports what is on disk.
+            for (const candidate of SOLCORD_RUNTIME_THEMES) records.push(this.#auditCandidate("theme", candidate.name, "theme", candidate.fileName, candidate.sourceSha256));
             return records;
         });
+    }
+
+    /**
+     * Runs once in the main process before Discord opens a window. The renderer
+     * checks each theme against the current reviewed content when it loads it and
+     * turns off any theme that differs, so an unedited theme from an earlier
+     * release has to be carried forward before that check, not on the first audit.
+     */
+    carryShippedThemesForward(): void {
+        for (const candidate of SOLCORD_RUNTIME_THEMES) this.#carryShippedThemeForward(candidate);
     }
 
     /**
@@ -610,11 +619,20 @@ export class SolcordSetupTransactions {
                 const source = path.join(stage, safeFileName(file.fileName, file.kind));
                 if (fs.existsSync(source)) owned = this.#sameFileIdentity(this.#fileIdentity(source, stage), targetIdentity);
             }
-            if (!owned || this.#digestManagedFile(target, targetRoot) !== file.sha256) return "preserved";
+            const current = this.#digestManagedFile(target, targetRoot);
+            // A theme this setup installed from an earlier release and an update then
+            // carried forward is still exactly Solcord's shipped content, not an edit.
+            if (!owned && file.kind === "theme" && this.#carriedForwardFrom(file, current)) owned = true;
+            if (!owned || (current !== file.sha256 && !this.#carriedForwardFrom(file, current))) return "preserved";
             fs.unlinkSync(target);
             return "removed";
         }
         catch {return this.#managedFileExists(file) ? "preserved" : "absent";}
+    }
+
+    #carriedForwardFrom(file: TransactionFile, currentSha256: string): boolean {
+        if (file.kind !== "theme" || !this.#isLegacySolcordTheme(file.fileName, file.sha256)) return false;
+        return SOLCORD_RUNTIME_THEMES.some(theme => theme.fileName === file.fileName && theme.sourceSha256 === currentSha256);
     }
 
     #receiptPath(transactionId: string, file: TransactionFile): string {
