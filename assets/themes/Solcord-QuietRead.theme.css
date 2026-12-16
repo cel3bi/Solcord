@@ -11,6 +11,9 @@
 /* stylelint-disable declaration-block-single-line-max-declarations, max-line-length, custom-property-empty-line-before, selector-list-comma-newline-after */
 
 :root {
+    --solcord-motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --solcord-motion-speed: 0.7;
+    --solcord-motion-lift: 0px;
     --scq-canvas: #DDE4E6;
     --scq-sidebar: #E9EEF0;
     --scq-paper: #F8F6F0;
@@ -121,8 +124,8 @@ body { background: var(--scq-canvas) !important; color: var(--scq-text); font-fa
 #app-mount :is([class*="membersWrap_"], [class*="nowPlayingColumn_"]) { background: var(--scq-sidebar) !important; border-left: 1px solid var(--scq-line); }
 #app-mount [class*="subtitleContainer_"] { border-bottom: 1px solid var(--scq-line); background: var(--scq-paper) !important; }
 
-#app-mount :is([class*="privateChannels_"] [class*="channel_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]) { min-height: 40px; border: 1px solid transparent; border-radius: 8px !important; }
-#app-mount :is([class*="privateChannels_"] [class*="channel_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]):hover { border-color: var(--scq-line); background: rgb(23 104 117 / 7%) !important; }
+#app-mount :is([class*="privateChannels_"] [class*="interactive_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]) { border: 1px solid transparent; border-radius: 8px !important; }
+#app-mount :is([class*="privateChannels_"] [class*="interactive_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]):hover { border-color: var(--scq-line); background: rgb(23 104 117 / 7%) !important; }
 #app-mount [class*="selected_"] > [class*="link_"] { border-color: var(--scq-blue) !important; background: rgb(23 104 117 / 12%) !important; box-shadow: inset 4px 0 0 var(--scq-blue); }
 
 #app-mount li[id^="chat-messages-"] { margin-inline: auto; max-width: 78ch; border-left: 4px solid transparent; border-radius: 6px; line-height: 1.55; }

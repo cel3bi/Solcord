@@ -5,11 +5,19 @@ import {Filters, getModule} from ".";
 type StoreNameType = CommonlyUsedStores | string & {_name_?: "";};
 
 let Flux: {Store: FluxStoreConstructor;} | undefined;
+// Flux stores are singletons for the life of the page. Lookups used to scan every
+// registered store (calling getName() on each) on every call, many times a second.
+const storeCache = new Map<string, FluxStore>();
 export function getStore(name: StoreNameType): FluxStore | undefined {
+    const cached = storeCache.get(name);
+    if (cached) return cached;
     if (!Flux) Flux = getModule(m => m.Store?.getAll, {firstId: 311907, cacheId: "core-stores-Flux"});
-    if (!Flux) return getModule<FluxStore>(Filters.byStoreName(name))!;
-
-    return Flux.Store.getAll().find((store: any) => store.getName() === name);
+    const store = Flux
+        ? Flux.Store.getAll().find((candidate: any) => candidate.getName() === name)
+        : getModule<FluxStore>(Filters.byStoreName(name));
+    // Only hits are kept: a store Discord has not registered yet may appear later.
+    if (store) storeCache.set(name, store);
+    return store ?? undefined;
 }
 
 export const Stores = new Proxy({} as Record<StoreNameType, FluxStore>, {

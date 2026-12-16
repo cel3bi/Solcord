@@ -4,6 +4,7 @@ import ipc from "./modules/ipc";
 import BrowserWindow from "./modules/browserwindow";
 import CSP from "./modules/csp";
 import {registerSolcordLocalAssets} from "./modules/local-assets";
+import SolcordSetup from "./modules/solcord-setup";
 import {installSessionWebRequestPolicy} from "./modules/web-request-policy";
 
 import "./migrator";
@@ -53,7 +54,9 @@ if (!process.argv.includes("--vanilla")) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const BetterDiscord = require("./modules/betterdiscord").default;
     BetterDiscord.disableMediaKeys();
-    BetterDiscord.ensureDirectories();
+    // An unedited theme from an earlier release must already be the current
+    // reviewed content when the renderer loads it, or it is turned off as changed.
+    if (BetterDiscord.ensureDirectories()) SolcordSetup.carryShippedThemesForward();
 }
 
 if (!app.isReady()) {

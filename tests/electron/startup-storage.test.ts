@@ -19,6 +19,16 @@ function fixture() {
 }
 
 describe("shipping main storage prerequisites", () => {
+    test("shipped themes are carried forward in the main process after storage is ready and before any window", () => {
+        const source = fs.readFileSync(path.join(import.meta.dir, "..", "..", "src", "electron", "main", "index.ts"), "utf8").replace(/\r\n/g, "\n");
+        const startupBlock = source.indexOf("if (!process.argv.includes(\"--vanilla\")) {\n    // eslint-disable-next-line @typescript-eslint/no-require-imports");
+        const carry = source.indexOf("if (BetterDiscord.ensureDirectories()) SolcordSetup.carryShippedThemesForward();");
+        expect(startupBlock).toBeGreaterThan(0);
+        expect(carry).toBeGreaterThan(startupBlock);
+        expect(carry).toBeLessThan(source.indexOf("if (!app.isReady()) {"));
+        expect(source.match(/carryShippedThemesForward\(/g)).toHaveLength(1);
+    });
+
     test("creates required directories even when the approved parent has not been created", () => {
         const {bdFolder, ensure, owner} = fixture();
         expect(ensure.call(owner)).toBe(true); expect(owner.startupPrerequisiteFailure).toBe(false);

@@ -11,6 +11,9 @@
 /* stylelint-disable declaration-block-single-line-max-declarations, max-line-length, length-zero-no-unit, custom-property-empty-line-before, selector-list-comma-newline-after */
 
 :root {
+    --solcord-motion-ease: cubic-bezier(0.37, 0, 0.13, 1);
+    --solcord-motion-speed: 1;
+    --solcord-motion-lift: 4px;
     --sct-canvas: #0B1115;
     --sct-sidebar: #111A20;
     --sct-chat: #151F26;
@@ -110,23 +113,23 @@ body { background: var(--sct-canvas) !important; font-family: "Solcord Hanken", 
 .solcord-panel :where(input, textarea, select):focus-visible { outline: 2px solid var(--solcord-focus) !important; outline-offset: 2px; }
 
 /* Signature: a single continuous rule ties the shell together. */
-#app-mount :is([class*="guilds_"], [class*="sidebarList_"], [class*="chatContent_"], [class*="membersWrap_"], [class*="nowPlayingColumn_"]) {
+#app-mount :is([class*="sidebarList_"], [class*="chatContent_"], [class*="membersWrap_"], [class*="nowPlayingColumn_"]) {
     border-right: 1px solid var(--sct-rule);
     border-radius: var(--sct-radius) !important;
     background: var(--background-primary) !important;
 }
-#app-mount [class*="guilds_"] { border-left: 3px solid var(--sct-accent-strong); background: var(--sct-canvas) !important; }
+#app-mount [class*="guilds_"] { border-radius: var(--sct-radius) !important; background: var(--sct-canvas) !important; box-shadow: inset 3px 0 0 var(--sct-accent-strong), inset -1px 0 0 var(--sct-rule); }
 #app-mount [class*="sidebarList_"] { background: var(--sct-sidebar) !important; }
 #app-mount :is([class*="subtitleContainer_"], [class*="container_" i][class*="themed_"]) { border-bottom: 1px solid var(--sct-rule) !important; }
 #app-mount :is([class*="membersWrap_"], [class*="nowPlayingColumn_"]) { border-left: 1px solid var(--sct-rule); background: var(--sct-sidebar) !important; }
 
-#app-mount :is([class*="privateChannels_"] [class*="channel_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]) {
+#app-mount :is([class*="privateChannels_"] [class*="interactive_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]) {
     border-left: 3px solid transparent;
     border-bottom: 1px solid rgb(52 70 81 / 58%);
     border-radius: 0 !important;
     transition: border-color 120ms linear, background-color 120ms linear;
 }
-#app-mount :is([class*="privateChannels_"] [class*="channel_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]):hover { border-left-color: var(--sct-rule-strong); background: rgb(101 198 184 / 7%) !important; }
+#app-mount :is([class*="privateChannels_"] [class*="interactive_"], [class*="sidebarList_"] [class*="link_"], [class*="membersWrap_"] [class*="member_"]):hover { border-left-color: var(--sct-rule-strong); background: rgb(101 198 184 / 7%) !important; }
 #app-mount [class*="selected_"] > [class*="link_"] { border-left-color: var(--sct-accent) !important; background: rgb(101 198 184 / 13%) !important; }
 
 #app-mount li[id^="chat-messages-"] { border-left: 3px solid transparent; border-bottom: 1px solid rgb(52 70 81 / 42%); border-radius: 0; }

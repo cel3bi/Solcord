@@ -249,6 +249,12 @@ export class SolcordBaselineSuite {
             for (const target of document.querySelectorAll<HTMLElement>(`.${LAYOUT_TARGET_CLASS}`)) target.classList.remove(LAYOUT_TARGET_CLASS);
             root.classList.remove(...Object.values(REGION_CLASSES));
         };
+        // Measuring the account panel forces layout; Discord's page changes many times a
+        // second, but the panel only grows when a call starts. Re-place at most once a
+        // second, and at once after a resize.
+        let lastPlacement = Number.NEGATIVE_INFINITY;
+        // A change inside the throttle window still gets one placement when it ends.
+        let trailingPlacement = 0;
         const scan = () => {
             if (suspended) return;
             for (const region of collapsed) {
@@ -264,6 +270,19 @@ export class SolcordBaselineSuite {
                 targets.set(region, next);
                 this.#setRuntimeIssue(`layout:${region}`);
             }
+            const now = performance.now();
+            if (now - lastPlacement < 1_000) {
+                if (!trailingPlacement) {
+                    trailingPlacement = scope.timeout(() => {
+                        trailingPlacement = 0;
+                        if (suspended) return;
+                        lastPlacement = performance.now();
+                        placeRestore();
+                    }, Math.ceil(1_000 - (now - lastPlacement)));
+                }
+                return;
+            }
+            lastPlacement = now;
             placeRestore();
         };
         const schedule = createBoundedAnimationScheduler(scope, scan);
@@ -286,7 +305,10 @@ export class SolcordBaselineSuite {
         };
         scope.element(restore);
         scope.listen(restore, "click", reveal);
-        scope.listen(window, "resize", schedule);
+        scope.listen(window, "resize", () => {
+            lastPlacement = Number.NEGATIVE_INFINITY;
+            schedule();
+        });
         scope.listen(document, "keydown", event => {
             const key = event as KeyboardEvent;
             if (!key.ctrlKey || !key.shiftKey || key.altKey || key.code !== "KeyL") return;

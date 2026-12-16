@@ -1397,6 +1397,14 @@ function AppearanceWorkspace() {
         const current = SolcordSettings.slice("productPreferences");
         return persist({...current, nativeSuite: {...current.nativeSuite, motion: {...current.nativeSuite.motion, ...next}}});
     };
+    const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const ambientSelected = preferences.nativeSuite.motion.effect !== "off" && preferences.nativeSuite.motion.effect !== "signal";
+    const ambientPaused = ambientSelected && !resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs).ambientEffects;
+    const ambientPausedReason = reducedByOs || appearance.motion === "reduced"
+        ? "Paused while motion is reduced."
+        : preferences.performanceProfile === "lean"
+            ? "Paused by the Lean performance profile."
+            : "Paused: this performance profile keeps animated backgrounds off unless Motion is Full.";
     const updateAnimatedBackground = (effect: typeof preferences.nativeSuite.motion.effect) => {
         const ambient = effect !== "off" && effect !== "signal";
         const motion = ambient && appearance.motion !== "reduced" ? "full" : appearance.motion;
@@ -1414,6 +1422,7 @@ function AppearanceWorkspace() {
                 <label>Density<select value={appearance.density} onChange={event => update({...appearance, density: event.currentTarget.value as SolcordAppearancePreferences["density"]})}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
                 <label>Motion<select value={appearance.motion} onChange={event => update({...appearance, motion: event.currentTarget.value as SolcordAppearancePreferences["motion"]})}><option value="follow-system">Use performance profile</option><option value="full">Full</option><option value="subtle">Subtle</option><option value="reduced">Reduced</option></select></label>
                 <label>Animated background<select value={preferences.nativeSuite.motion.effect === "stars" ? "field" : preferences.nativeSuite.motion.effect} onChange={event => updateAnimatedBackground(event.currentTarget.value as typeof preferences.nativeSuite.motion.effect)}><option value="off">Off</option><option value="field">SOL Flow</option><option value="work-field">Work Field</option><option value="embers">Ember Drift</option><option value="snow">Quiet Snow</option><option value="rain">Signal Rain</option><option value="signal">Click Signal only</option></select></label>
+                {ambientPaused && <p className="solcord-key-hint solcord-ambient-paused-hint" role="note">{ambientPausedReason}{appearance.motion !== "reduced" && !reducedByOs && preferences.performanceProfile !== "lean" && <> <button type="button" className="solcord-text-button" onClick={() => update({...appearance, motion: "full"})}>Set Motion to Full</button></>}</p>}
                 {preferences.nativeSuite.motion.effect !== "off" && preferences.nativeSuite.motion.effect !== "signal" && <PreferenceSlider label="Effect amount" min={1} max={24} value={preferences.nativeSuite.motion.particleCount} onCommit={particleCount => updateMotionEffect({particleCount})} />}
                 {preferences.nativeSuite.motion.effect !== "off" && <fieldset className="solcord-effect-color">
                     <legend>Effect color</legend>
@@ -1573,6 +1582,13 @@ export default function SolcordPanel() {
     const [workspaceQuery, setWorkspaceQuery] = useState("");
     const [workspaceFocus, setWorkspaceFocus] = useState<"catalog" | "setup">();
     const workspaceRef = useRef<HTMLDivElement | null>(null);
+    // The settings-layout :has(.solcord-panel) rules are gated on this attribute, so
+    // Chromium can skip them on every style pass while the Control Center is closed.
+    useEffect(() => {
+        const root = document.documentElement;
+        root.dataset.solcordPanelOpen = "true";
+        return () => {delete root.dataset.solcordPanelOpen;};
+    }, []);
     const selectedWorkspace = SOLCORD_WORKSPACES.find(item => item.id === workspace)!;
     const visibleWorkspaces = findSolcordWorkspaces(workspaceQuery);
     const navigateFromSearch = (next: SolcordWorkspaceId) => {
@@ -1629,7 +1645,7 @@ export default function SolcordPanel() {
                 <details className="solcord-workspace-menu"><summary aria-label={`Change workspace. Current workspace: ${selectedWorkspace.label}`}>Workspace: {selectedWorkspace.label}</summary><div>{SOLCORD_WORKSPACES.map(item => <button key={item.id} type="button" aria-current={workspace === item.id ? "page" : undefined} onClick={event => navigateFromCompactMenu(event, item.id)}>{item.label}</button>)}</div></details>
             </nav>
             <div ref={workspaceRef} className="solcord-workspace" data-workspace={workspace}>
-                {workspace === "overview" && onboarding.status === "pending" ? <SetupWizard /> : <>
+                {workspace === "overview" && onboarding.status === "pending" ? <SetupWizard /> : <React.Fragment key={workspace}>
                 <header className="solcord-workspace-heading"><h2 tabIndex={-1}>{selectedWorkspace.label}</h2><p>{selectedWorkspace.summary}</p></header>
                 {workspace === "overview" && <>
                     {onboarding.status === "skipped" && <div className="solcord-setup-reminder"><span><strong>Setup is saved for later.</strong><small>Nothing changed. Resume whenever you are ready.</small></span><ActionButton onClick={openSetup}>Resume</ActionButton></div>}
@@ -1651,7 +1667,7 @@ export default function SolcordPanel() {
                     <details className="solcord-extension-disclosure"><summary>Community plugins</summary><p>Optional plugins, migration, and troubleshooting details stay here until you need them.</p><CuratedAddonSet /><CatalogBrowser /></details>
                 </>}
                 {workspace === "recovery" && <><SetupManagement openSetup={openSetup} /><PluginRecovery /><ProfilesAndHistory /><details className="solcord-secondary-tools"><summary>About and technical information</summary><AboutSolcord /></details></>}
-                </>}
+                </React.Fragment>}
             </div>
         </div>
     </main></SolcordActionErrorContext.Provider>;

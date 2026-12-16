@@ -4,13 +4,17 @@
 
 | Platform | Distribution | Limits |
 | --- | --- | --- |
-| Windows x64 | [Solcord 2.0.5](https://github.com/celubos/Solcord/releases/tag/v2.0.5), self-contained installer; classic Discord app only (not Phoenix) | Unsigned; Windows may show an unknown-publisher warning |
+| Windows x64 | [Solcord 2.0.6](https://github.com/cel3bi/Solcord/releases/tag/v2.0.6), self-contained installer; classic Discord app only (not Phoenix) | Unsigned; Windows may show an unknown-publisher warning |
 | macOS Apple Silicon and Intel | Separate command-line preview archives in the same release | Locally ad-hoc signed, not Developer ID signed or notarized; live Discord acceptance remains outstanding |
 | Linux | Source tests and core build | No supported consumer installer in this release |
 
 The source delivery branch is `main`; `development` remains the upstream integration branch. Use the version, source commit, and hashes in the downloaded package manifests to identify a build. Historical candidates are not relabeled or overwritten.
 
 ## What changed
+
+2.0.6 makes Solcord lighter while Discord runs and nearly silent while it sits idle, animates arrivals instead of every scrolled row, gives each theme its own motion, stops clipping rows, unread pills and badges, and decorates new messages and rows again as they arrive; unedited themes move to the new version on their own and stay on. See the [2.0.6 release notes](releases/2.0.6.md).
+
+### 2.0.5
 
 2.0.5 fixes Solcord staying off after Discord updates itself, adds a sign-in check that turns it back on after updates Discord installs while starting, and explains Discord's new Phoenix app (which Solcord cannot run in). See the [2.0.5 release notes](releases/2.0.5.md).
 
@@ -32,7 +36,7 @@ The 2.0.1 line repairs modern Discord startup, late-login initialization, and th
 
 The audited fixes cover file confinement, redirect credentials, interrupted installer recovery, Timeline persistence and privacy filtering, recording/playback races, bounded DOM work, and startup catalog loading. Setup now offers refresh, disables actions while checking a selected Discord app, explains busy states, and exposes full local error details.
 
-See the [changelog](../CHANGELOG.md), release notes for [2.0.5](releases/2.0.5.md), [2.0.4](releases/2.0.4.md), [2.0.3](releases/2.0.3.md), [2.0.2](releases/2.0.2.md) and [2.0.1](releases/2.0.1.md), and [automated checks](https://github.com/celubos/Solcord/actions/workflows/solcord-ci.yml).
+See the [changelog](../CHANGELOG.md), release notes for [2.0.5](releases/2.0.5.md), [2.0.4](releases/2.0.4.md), [2.0.3](releases/2.0.3.md), [2.0.2](releases/2.0.2.md) and [2.0.1](releases/2.0.1.md), and [automated checks](https://github.com/cel3bi/Solcord/actions/workflows/solcord-ci.yml).
 
 ## Evidence and package integrity
 

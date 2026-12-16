@@ -14,7 +14,7 @@ import {SolcordDisposalScope} from "../../src/betterdiscord/modules/solcord/disp
 const source = fs.readFileSync(new URL("../../src/betterdiscord/modules/solcord/runtime.ts", import.meta.url), "utf8");
 const parsed = ts.createSourceFile("runtime.ts", source, ts.ScriptTarget.Latest, true);
 const runtimeClass = parsed.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === "SolcordRuntimeStore") as ts.ClassDeclaration;
-const methodNames = new Set(["fakeDeafenStatus", "setPowerExperiment", "toggleFakeDeafenDirect", "#synchronizePowerLab", "#stopFakeDeafen"]);
+const methodNames = new Set(["fakeDeafenStatus", "#fakeDeafenVoiceState", "setPowerExperiment", "toggleFakeDeafenDirect", "#synchronizePowerLab", "#stopFakeDeafen"]);
 const fields = runtimeClass.members.filter(node => ts.isPropertyDeclaration(node) && (node.name.getText(parsed).startsWith("#fakeDeafen") || ["#started", "#recoveryMode"].includes(node.name.getText(parsed))));
 const methods = runtimeClass.members.filter(node => ts.isMethodDeclaration(node) && methodNames.has(node.name.getText(parsed)));
 const harnessCode = new Bun.Transpiler({loader: "ts", target: "browser"}).transformSync(`

@@ -45,6 +45,27 @@ describe("Composer Toolkit ownership", () => {
         expect(time.title).toBe("Original tooltip");
     });
 
+    test("a message that arrives later is decorated while the page root carries Solcord preferences", async () => {
+        document.documentElement.dataset.solcordMode = "solcord-dark";
+        document.documentElement.dataset.solcordDensity = "comfortable";
+        document.body.dataset.solcordFixtureRoot = "true";
+        try {
+            const {root} = timestamp();
+            start({CompleteTimestamps: true});
+            const later = document.createElement("li");
+            later.innerHTML = `<time datetime="2026-09-04T08:30:00Z"><span>8:30 AM</span></time>`;
+            root.append(later);
+            await settle();
+            await settle();
+            expect(later.querySelector("time")!.textContent).toContain("2026-09-04 08:30:00 UTC");
+        }
+        finally {
+            delete document.documentElement.dataset.solcordMode;
+            delete document.documentElement.dataset.solcordDensity;
+            delete document.body.dataset.solcordFixtureRoot;
+        }
+    });
+
     test("a reused timestamp updates with its new datetime instead of keeping stale text", async () => {
         const {time} = timestamp();
         start({CompleteTimestamps: true});

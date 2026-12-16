@@ -8,7 +8,7 @@ import {SolcordNativeSuiteController} from "../../src/betterdiscord/modules/solc
 const owned: Array<{controller: SolcordNativeSuiteController; scope: SolcordDisposalScope;}> = [];
 const roots: HTMLElement[] = [];
 
-function fixture(addons: Record<string, boolean>) {
+function fixture(addons: Record<string, boolean>, inCall: () => boolean = () => true) {
     const root = document.createElement("div");
     root.innerHTML = `<div class="panels_test"></div><div data-list-item-id="members-777___555" data-user-id="555"><span data-user-id="555"><img data-user-id="555" alt="Avatar"></span></div>`;
     document.body.append(root);
@@ -16,7 +16,7 @@ function fixture(addons: Record<string, boolean>) {
     const scope = new SolcordDisposalScope();
     let notify = () => {};
     const controller = new SolcordNativeSuiteController(scope, addons, {
-        currentCall: () => ({channelId: "777", connectedAt: Date.now() - 5_000, participantCount: 2, speakerCount: 1, viewerCount: 1, participantIds: ["555", "666"], speakerIds: ["555"], viewerLabels: ["Fixture Viewer"]}),
+        currentCall: () => inCall() ? ({channelId: "777", connectedAt: Date.now() - 5_000, participantCount: 2, speakerCount: 1, viewerCount: 1, participantIds: ["555", "666"], speakerIds: ["555"], viewerLabels: ["Fixture Viewer"]}) : undefined,
         subscribeCall: listener => {notify = listener; return () => {};},
         voiceActivityAvailable: true,
         spectatorsAvailable: true,
@@ -55,6 +55,23 @@ describe("Call Context provider boundaries", () => {
         notify();
         expect(root.querySelector("[data-solcord-call-badge]")).toBe(badge);
         expect(badge.getAttribute("aria-live")).toBe("off");
+    });
+
+    test("Call Time Counter ticks only while a call is connected", () => {
+        let connected = false;
+        const {root, notify, scope} = fixture({CallTimeCounter: true}, () => connected);
+        expect(scope.counts().interval).toBeUndefined();
+        expect(root.querySelector("[data-solcord-call-badge]")).toBeNull();
+        connected = true; notify();
+        expect(scope.counts().interval).toBe(1);
+        expect(root.querySelector("[data-solcord-call-badge]")).not.toBeNull();
+        notify();
+        expect(scope.counts().interval).toBe(1);
+        connected = false; notify();
+        expect(scope.counts().interval).toBeUndefined();
+        expect(root.querySelector("[data-solcord-call-badge]")).toBeNull();
+        connected = true; notify();
+        expect(scope.counts().interval).toBe(1);
     });
 
     test("Show Spectators renders viewers without activating the disabled timer", () => {

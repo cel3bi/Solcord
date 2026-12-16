@@ -45,7 +45,7 @@ import {normalizeSolcordReturnRoute, SolcordReturnLaterJournal, SolcordReturnRou
 import {filterSolcordCommands} from "@common/solcord/command-deck";
 import {currentSolcordPeopleObjectId, resolveSolcordPeopleObject, type SolcordPeopleObjectResolution} from "@common/solcord/people-spaces";
 import {audienceGuardHealthMaturity, isAudienceGuardStartAction, isAudienceGuardStopAction, normalizeAudienceGuardEntries, normalizeAudienceGuardPrivatePolicy, SolcordStreamAudienceGuard, type SolcordAudienceGuardArmReadiness, type SolcordAudienceGuardPrivatePolicy, type SolcordAudienceGuardStatus} from "./stream-audience-guard";
-import {resolveSolcordRelationshipReader, resolveSolcordSpeakingReader, SolcordNativeSuiteController, subscribeSolcordChangeStores, type SolcordNativeSuiteAdapter, type SolcordNativeSuiteStatus} from "./native-suite";
+import {resolveSolcordRelationshipReader, resolveSolcordSpeakingReader, SOLCORD_MOTION_HOLD_EVENT, SolcordNativeSuiteController, subscribeSolcordChangeStores, type SolcordNativeSuiteAdapter, type SolcordNativeSuiteStatus} from "./native-suite";
 import {resolveCachedVoiceHealthCapability} from "./voice-health";
 import {normalizeSolcordVoiceStateIds, resolveSolcordLocalVolumeAction, resolveSolcordStreamingReaders, resolveSolcordVoiceChannelReader, resolveSolcordVoiceNoteCapture, resolveSolcordVoiceStateReader} from "./voice-adapter-capabilities";
 import {SolcordBaselineSuite, type SolcordBaselineSuiteStatus} from "./baseline-suite";
@@ -345,6 +345,8 @@ class SolcordRuntimeStore extends Store {
     #featureStartGenerations = new Map<SolcordModuleId, number>();
     #health = new Map<SolcordModuleId, SolcordModuleHealth>();
     #activityHealth?: ActivityCompatibilityHealth;
+    /** The last applied ledger reading; the 10 s poll re-renders only when it changes. */
+    #activityHealthSignature = "";
     #driftResults: StructuralProbeResult[] = [];
     #sampler = new BoundedPerformanceSampler();
     #lastPerformanceSample?: PerformanceSample;
@@ -1266,18 +1268,23 @@ class SolcordRuntimeStore extends Store {
     fakeDeafenStatus(): SolcordFakeDeafenStatus {
         const status = structuredClone(this.#fakeDeafenStatus);
         status.ownRowIndicator = this.#fakeDeafenIndicatorReady;
+        status.voice = this.#fakeDeafenVoiceState();
+        return status;
+    }
+
+    /** Only the user's own voice record: voice stores fire for every participant on every server. */
+    #fakeDeafenVoiceState(): SolcordFakeDeafenStatus["voice"] {
         try {
             const user = getStore("UserStore") as {getCurrentUser?: () => {id?: string;} | undefined;} | undefined;
             const selected = getStore("SelectedChannelStore") as {getVoiceChannelId?: () => string | undefined;} | undefined;
-            status.voice = readSolcordOwnVoiceDeafenState({
+            return readSolcordOwnVoiceDeafenState({
                 userId: user?.getCurrentUser?.()?.id,
                 channelId: selected?.getVoiceChannelId?.(),
                 mediaEngineStore: getStore("MediaEngineStore"),
                 voiceStateStore: getStore("VoiceStateStore")
             });
         }
-        catch {status.voice = undefined;}
-        return status;
+        catch {return undefined;}
     }
 
     fakeDeafenProvider(): "community" | "solcord" | "off" {
@@ -1618,6 +1625,10 @@ class SolcordRuntimeStore extends Store {
         const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs);
         root.dataset.solcordEffectiveMotion = policy.effectiveMotion;
         root.dataset.solcordAmbientMotion = String(policy.ambientEffects);
+        // Present only while motion is reduced, so the universal reduced-motion rules
+        // are rejected by Chromium's ancestor filter on every other style pass.
+        if (appearance.motion === "reduced" || policy.effectiveMotion === "reduced") root.dataset.solcordReducedMotion = "true";
+        else delete root.dataset.solcordReducedMotion;
     }
 
     #synchronizeBaselineSuite(): void {
@@ -3697,13 +3708,13 @@ class SolcordRuntimeStore extends Store {
         // Flux listeners only schedule work: never dispatch a native action from
         // inside another store's dispatch. Read only our own voice record, and
         // avoid rerendering the suite for other participants' voice updates.
-        let voiceSignature = JSON.stringify(this.fakeDeafenStatus().voice);
+        let voiceSignature = JSON.stringify(this.#fakeDeafenVoiceState());
         let voiceUpdateQueued = false;
         const refreshVoiceState = () => {
             if (generation !== this.#fakeDeafenGeneration || scope.disposed || this.#fakeDeafenScope !== scope || this.#fakeDeafen !== controller) return;
             try {
                 if (!controller.validateOwnership()) return;
-                const next = JSON.stringify(this.fakeDeafenStatus().voice);
+                const next = JSON.stringify(this.#fakeDeafenVoiceState());
                 if (next === voiceSignature) return;
                 voiceSignature = next;
                 scheduleOwnRowRefresh();
@@ -4118,8 +4129,12 @@ class SolcordRuntimeStore extends Store {
     }
 
     async #startActivityBridge(scope: SolcordDisposalScope): Promise<void> {
+        // A restart replaced the status with "Starting"; the first reading must be written.
+        this.#activityHealthSignature = "";
         await this.#refreshActivityHealth();
-        scope.interval(() => void this.#refreshActivityHealth(), 10_000);
+        // The ledger is read in the Control Center; skip polls while Discord is hidden.
+        scope.interval(() => {if (!document.hidden) void this.#refreshActivityHealth();}, 10_000);
+        scope.listen(document, "visibilitychange", () => {if (!document.hidden) void this.#refreshActivityHealth();});
     }
 
     async #refreshActivityHealth(): Promise<void> {
@@ -4134,6 +4149,9 @@ class SolcordRuntimeStore extends Store {
                 && typeof event.context === "string"
             );
             if (!validStatus || typeof health.unrestrictedOverride !== "boolean" || !validCounters || !validEvents) throw new TypeError("InvalidActivityHealth");
+            const signature = JSON.stringify(health);
+            if (signature === this.#activityHealthSignature) return;
+            this.#activityHealthSignature = signature;
             this.#activityHealth = health;
             this.#setHealth("activity-bridge", {
                 maturity: "ready",
@@ -4145,6 +4163,9 @@ class SolcordRuntimeStore extends Store {
             });
         }
         catch (error) {
+            const signature = `unavailable:${errorName(error)}`;
+            if (signature === this.#activityHealthSignature) return;
+            this.#activityHealthSignature = signature;
             this.#setHealth("activity-bridge", {maturity: "preview", detail: `Main-process ledger unavailable (${errorName(error)}); policy remains fail-closed.`});
         }
         this.emitChange();
@@ -4553,7 +4574,16 @@ class SolcordRuntimeStore extends Store {
         ];
         document.documentElement.classList.add("solcord-keyboard-focus");
         scope.own(() => document.documentElement.classList.remove("solcord-keyboard-focus"), "other");
-        if (values.reducedMotion === true) rules.push(`html.solcord-keyboard-focus *, html.solcord-keyboard-focus *::before, html.solcord-keyboard-focus *::after {animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;}`);
+        if (values.reducedMotion === true) {
+            rules.push(`html.solcord-keyboard-focus *, html.solcord-keyboard-focus *::before, html.solcord-keyboard-focus *::after {animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;}`);
+            // Animated background fields draw in script, so they are held explicitly.
+            document.documentElement.dataset.solcordToolkitReducedMotion = "true";
+            document.dispatchEvent(new Event(SOLCORD_MOTION_HOLD_EVENT));
+            scope.own(() => {
+                delete document.documentElement.dataset.solcordToolkitReducedMotion;
+                document.dispatchEvent(new Event(SOLCORD_MOTION_HOLD_EVENT));
+            }, "other");
+        }
         if (values.roleContrast === true) rules.push(`[class*="roleColor"] {text-shadow: 0 0 1px currentColor, 0 0 2px var(--background-base-lowest) !important;}`);
         const width = Number(values.readingWidth) || 0;
         if (width >= 480) rules.push(`[class*="messagesWrapper"] [class*="messageListItem"] {max-width: ${Math.min(width, 1_200)}px;}`);
@@ -4593,7 +4623,8 @@ class SolcordRuntimeStore extends Store {
         let noticeState: SolcordFriendWatchNoticeState = {};
         let ownerActions: SolcordOwnerRelationshipAction[] = [];
         const accountBarrier = new SolcordFriendWatchAccountBarrier();
-        const policy = () => SolcordSettings.snapshot().productPreferences.friendWatch;
+        // The cached read-only slice: a full snapshot cloned the whole settings document per reconcile.
+        const policy = () => SolcordSettings.slice("productPreferences").friendWatch;
         const actionModule = getByKeys<RelationshipActions>(["removeRelationship", "blockUser", "unblockUser"]);
         if (actionModule) {
             const recordOwnerAction = (action: SolcordOwnerRelationshipAction["action"], args: unknown[]) => {
@@ -4713,15 +4744,29 @@ class SolcordRuntimeStore extends Store {
                 for (const message of noticePlan.messages) Toasts.info(message, {timeout: 7_500});
             }
             if (!identityIsCurrent()) return;
-            const count = this.#friendWatch.snapshot().length;
-            this.#setHealth("friend-watch", {maturity: this.#friendWatchPersistent ? "ready" : "preview", detail: `${count} relationship event(s). Zero REST or Gateway requests are initiated; ${this.#friendWatchPersistent ? "encrypted account-isolated persistence is active" : "session-only fallback is active"}.`});
+            const maturity = this.#friendWatchPersistent ? "ready" : "preview";
+            const detail = `${this.#friendWatch.size} relationship event(s). Zero REST or Gateway requests are initiated; ${this.#friendWatchPersistent ? "encrypted account-isolated persistence is active" : "session-only fallback is active"}.`;
+            // Most reconciles find nothing new; only a change is worth re-rendering for.
+            if (!events.length && `${maturity}\u0000${detail}` === lastHealth) return;
+            lastHealth = `${maturity}\u0000${detail}`;
+            this.#setHealth("friend-watch", {maturity, detail});
             this.emitChange();
         };
+        let lastHealth = "";
+        let queued = false;
         const schedule = () => {
-            const run = () => reconcile();
+            // One waiting reconcile covers any burst of store changes behind it.
+            if (queued) return;
+            queued = true;
+            const run = () => {
+                queued = false;
+                return reconcile();
+            };
             work = work.then(run, run).then(() => undefined, error => {
                 if (scope.disposed) return;
                 this.#friendWatchPersistent = false;
+                // The next successful pass must replace this message even with no new events.
+                lastHealth = "";
                 this.#setHealth("friend-watch", {maturity: "preview", detail: `Relationship reconciliation failed closed (${errorName(error)}); the next bounded reconciliation may retry.`});
                 this.emitChange();
             });
@@ -4731,10 +4776,16 @@ class SolcordRuntimeStore extends Store {
         scope.listen(window, "online", schedule);
         scope.listen(document, "visibilitychange", () => {if (document.visibilityState === "visible") schedule();});
         if (typeof users?.addChangeListener === "function" && typeof users.removeChangeListener === "function") {
+            // UserStore changes on every member-list sync and message load; only a
+            // different signed-in account needs a relationship pass.
+            let observedUserId = normalizeTimelineAccountId(users.getCurrentUser?.()?.id);
             const onAccountChange = () => {
                 if (scope.disposed) return;
-                const {changed} = this.#observeFriendWatchIdentity(normalizeTimelineAccountId(users.getCurrentUser?.()?.id));
+                const userId = normalizeTimelineAccountId(users.getCurrentUser?.()?.id);
+                const {changed} = this.#observeFriendWatchIdentity(userId);
                 if (changed) this.emitChange();
+                if (!changed && userId === observedUserId) return;
+                observedUserId = userId;
                 schedule();
             };
             users.addChangeListener(onAccountChange);

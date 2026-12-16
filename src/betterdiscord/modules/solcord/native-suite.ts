@@ -23,6 +23,7 @@ import {
     type SolcordVoiceHealthSample
 } from "@common/solcord/v2-feature-models";
 import {solcordNativeSuiteFeatureForAddon, type SolcordNativeSuiteFeature} from "@common/solcord/builtin-addons";
+import SOLCORD_AMBIENT_SHELL_CSS from "@styles/solcord-ambient.css";
 
 import {SolcordDisposalScope} from "./disposal";
 import {isSolcordDiscordSnowflake} from "./voice-adapter-capabilities";
@@ -129,24 +130,78 @@ export function solcordAmbientFrameInterval(effect: "field" | "work-field", puls
     return 60;
 }
 
-function solcordNodeBelongsToOwnedSurface(node: Node): boolean {
+/** The server rail and the DM list: the only surfaces People & Spaces decorates. */
+const SOLCORD_PEOPLE_LISTS = "[data-list-id^='guildsnav'],[data-list-item-id^='guildsnav___'],[data-list-id^='private-channels'],[data-list-item-id^='private-channels'],[class*='guilds'],[class*='privateChannels']";
+const SOLCORD_PEOPLE_LINKS = ":is([data-list-id^='guildsnav'],[data-list-item-id^='guildsnav___'],[data-list-id^='private-channels'],[data-list-item-id^='private-channels']) a[href^='/channels/']";
+
+function solcordNodeBelongsToOwnedSurface(node: Node, memo?: Map<Element, boolean>): boolean {
     let element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
-    while (element) {
-        if (element.getAttributeNames().some(name => name.startsWith("data-solcord-"))) return true;
+    // Records in one batch share most ancestors; the memo answers each element once.
+    const visited: Element[] = [];
+    let owned = false;
+    // <html> and <body> carry Solcord's page-wide preferences (mode, density,
+    // motion), so they never make the page beneath them Solcord's own surface.
+    const pageRoot = document.documentElement;
+    const pageBody = document.body;
+    while (element && element !== pageRoot && element !== pageBody) {
+        const known = memo?.get(element);
+        if (known !== undefined) {
+            owned = known;
+            break;
+        }
+        visited.push(element);
+        // Read attributes in place: this runs for every observed change, so no arrays.
+        const {attributes} = element;
+        for (let index = 0; index < attributes.length && !owned; index++) if (attributes[index].name.startsWith("data-solcord-")) owned = true;
+        if (owned) break;
         element = element.parentElement;
     }
-    return false;
+    if (memo) for (const entry of visited) memo.set(entry, owned);
+    return owned;
+}
+
+/**
+ * Attribute changes matter only where a synchronizer reads them: datetime on
+ * <time>, and src/type on media. Discord swaps avatar and emoji src constantly.
+ */
+function solcordAttributeChangeMatters(record: MutationRecord): boolean {
+    const element = record.target as Element;
+    const name = element.localName;
+    return record.attributeName === "datetime" ? name === "time" : name === "audio" || name === "source" || name === "video";
+}
+
+/** Fired on document when the Accessibility Toolkit holds or releases motion. */
+export const SOLCORD_MOTION_HOLD_EVENT = "solcord-motion-hold";
+
+const SOLCORD_DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+let solcordDateFormatsBuiltAt = 0;
+/** Same text as toLocaleString(undefined, {dateStyle, timeStyle}) without building a formatter per timestamp. */
+function solcordFormatDate(date: Date, dateStyle: "short" | "medium" | "full", timeStyle: "short" | "medium" | "long"): string {
+    // A formatter keeps the time zone it was built in; rebuild at most once a minute
+    // so a system time-zone change reaches new timestamps.
+    const now = Date.now();
+    if (now - solcordDateFormatsBuiltAt > 60_000) {
+        SOLCORD_DATE_FORMATS.clear();
+        solcordDateFormatsBuiltAt = now;
+    }
+    const key = `${dateStyle}|${timeStyle}`;
+    let format = SOLCORD_DATE_FORMATS.get(key);
+    if (!format) {
+        format = new Intl.DateTimeFormat(undefined, {dateStyle, timeStyle});
+        SOLCORD_DATE_FORMATS.set(key, format);
+    }
+    return format.format(date);
 }
 
 /** Avoids a feedback pass when a shared synchronizer only observes its own UI. */
-export function solcordDomMutationsNeedSync(records: readonly MutationRecord[]): boolean {
+export function solcordDomMutationsNeedSync(records: readonly MutationRecord[], memo = new Map<Element, boolean>()): boolean {
     return records.some(record => {
         // Discord can reuse a timestamp node and update only its datetime value.
         // That native change must win even after Solcord decorated the element.
         if (record.type === "attributes") return true;
-        if (solcordNodeBelongsToOwnedSurface(record.target)) return false;
+        if (solcordNodeBelongsToOwnedSurface(record.target, memo)) return false;
         const changed = [...record.addedNodes, ...record.removedNodes];
-        return changed.length === 0 || changed.some(node => !solcordNodeBelongsToOwnedSurface(node));
+        return changed.length === 0 || changed.some(node => !solcordNodeBelongsToOwnedSurface(node, memo));
     });
 }
 
@@ -484,6 +539,11 @@ export class SolcordNativeSuiteController {
     #releaseFocusObserver?: () => void;
     #glanceTooltip?: HTMLElement;
     #peopleSyncQueued = false;
+    readonly #presenceBadges = new Set<HTMLElement>();
+    #callBadge?: HTMLElement;
+    #presenceSignature = "";
+    /** Server tooltips cost a walk over every channel and role; reuse them for a minute. */
+    readonly #guildLabelCache = new Map<string, {label: string; at: number;}>();
     #statusNotificationQueued = false;
     #statusView?: readonly SolcordNativeSuiteStatus[];
     readonly #domSyncCallbacks = new Map<(roots?: readonly ParentNode[]) => void, string>();
@@ -1155,15 +1215,15 @@ export class SolcordNativeSuiteController {
                         decoration.renderedTitle = timestampFormat === "iso"
                             ? date.toISOString()
                             : timestampFormat === "compact"
-                                ? date.toLocaleString(undefined, {dateStyle: "short", timeStyle: "short"})
-                                : date.toLocaleString(undefined, {dateStyle: "full", timeStyle: "long"});
+                                ? solcordFormatDate(date, "short", "short")
+                                : solcordFormatDate(date, "full", "long");
                         element.title = decoration.renderedTitle;
                     }
                     if (placeEnabled(surface)) {
                         decoration.originalNodes = [...element.childNodes];
                         decoration.renderedText = timestampFormat === "iso"
                             ? date.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC")
-                            : date.toLocaleString(undefined, {dateStyle: timestampFormat === "compact" ? "short" : "medium", timeStyle: timestampFormat === "compact" ? "short" : "medium"});
+                            : solcordFormatDate(date, timestampFormat === "compact" ? "short" : "medium", timestampFormat === "compact" ? "short" : "medium");
                         element.textContent = decoration.renderedText;
                     }
                 }
@@ -1232,6 +1292,18 @@ this.#scope.listen(document, "input", event => {
                 ? `Ready — ${missing.join(" and ")} will appear when its matching speaking or stream-viewer context exists.`
                 : "A live call snapshot proved duration, speaking presence, and exposed stream viewers using loaded stores only.", providers);
         };
+        // The call timer ticks only while connected; outside a call nothing wakes up.
+        let releaseCallTimer: (() => void) | undefined;
+        const followCallTimer = (connected: boolean) => {
+            if (connected && !releaseCallTimer && providers.includes("CallTimeCounter")) {
+                const handle = globalThis.setInterval(() => this.#renderCallBadge(Boolean(this.#call?.summary().connected)), 1_000);
+                releaseCallTimer = this.#scope.own(() => globalThis.clearInterval(handle), "interval");
+            }
+            else if (!connected && releaseCallTimer) {
+                releaseCallTimer();
+                releaseCallTimer = undefined;
+            }
+        };
         const sync = () => {
             if (adapterFailed) return;
             try {
@@ -1242,6 +1314,7 @@ this.#scope.listen(document, "input", event => {
                 this.#updateAudioConsoleCallState(value);
                 this.#renderCallBadge(Boolean(value));
                 this.#renderCallPresence(Boolean(value));
+                followCallTimer(Boolean(value));
             }
             catch {
                 adapterFailed = true;
@@ -1257,6 +1330,7 @@ this.#scope.listen(document, "input", event => {
                 catch {/* The owning disposal scope retains cleanup ownership. */}
                 releaseSubscription = undefined;
                 this.#call?.clear();
+                followCallTimer(false);
                 this.#renderCallBadge(false);
                 this.#renderCallPresence(false);
                 this.#setStatus("call-context", "unsupported", "Discord's live call snapshot drifted; Call Context stopped without affecting voice or navigation.", providers);
@@ -1265,9 +1339,9 @@ this.#scope.listen(document, "input", event => {
         try {
             const unsubscribe = this.#adapter.subscribeCall?.(sync);
             if (unsubscribe) releaseSubscription = this.#scope.own(unsubscribe, "listener");
-            if (providers.includes("CallTimeCounter")) this.#scope.interval(() => this.#renderCallBadge(Boolean(this.#call?.summary().connected)), 1_000);
             if (providers.includes("VoiceActivity") && this.#adapter.voiceActivityAvailable) {
-                this.#registerDomSync(() => this.#renderCallPresence(Boolean(this.#call?.summary().connected)), "[class*='panels'],[class*='voice'],[class*='call']");
+                // Rows that mount or change may need a badge; only those rows are checked.
+                this.#registerDomSync(roots => this.#renderCallPresence(Boolean(this.#call?.summary().connected), roots), "[class*='panels'],[class*='voice'],[class*='call'],[data-list-item-id*='members-'],[data-list-item-id*='private-channels'],[data-list-item-id*='people']");
                 this.#scope.own(() => document.querySelectorAll("[data-solcord-voice-presence]").forEach(element => element.remove()), "element");
             }
             sync();
@@ -1290,13 +1364,16 @@ this.#scope.listen(document, "input", event => {
     }
 
     #renderCallBadge(connected: boolean): void {
-        const existing = document.querySelector<HTMLElement>("[data-solcord-call-badge]");
+        // Runs on every voice update and every second of a call: reuse the badge and
+        // its account-panel host while they are still on the page instead of querying.
+        const existing = this.#callBadge?.isConnected ? this.#callBadge : document.querySelector<HTMLElement>("[data-solcord-call-badge]") ?? undefined;
         const summary = this.#call?.summary();
         const showTime = this.#providerReadiness.get("CallTimeCounter") === true;
         const showViewers = this.#providerReadiness.get("ShowSpectators") === true;
-        if (!connected || !summary?.connected || (!showTime && !showViewers)) {existing?.remove(); return;}
-        const host = document.querySelector<HTMLElement>("[class*='panels']");
-        if (!host) {existing?.remove(); return;}
+        if (!connected || !summary?.connected || (!showTime && !showViewers)) {existing?.remove(); this.#callBadge = undefined; return;}
+        const parent = existing?.parentElement;
+        const host = parent?.matches("[class*='panels']") ? parent : document.querySelector<HTMLElement>("[class*='panels']");
+        if (!host) {existing?.remove(); this.#callBadge = undefined; return;}
         const badge = existing ?? document.createElement("div");
         badge.dataset.solcordCallBadge = "true";
         badge.className = "solcord-call-badge";
@@ -1314,16 +1391,28 @@ this.#scope.listen(document, "input", event => {
         const text = parts.join(" · ");
         if (badge.textContent !== text) badge.textContent = text;
         if (badge.parentElement !== host) host.prepend(badge);
+        this.#callBadge = badge;
     }
 
-    #renderCallPresence(connected: boolean): void {
+    #renderCallPresence(connected: boolean, changedRoots?: readonly ParentNode[]): void {
+        // Voice stores fire for every server; walk only the badges drawn here.
         const existing = new Map<HTMLElement, HTMLElement>();
-        for (const badge of document.querySelectorAll<HTMLElement>("[data-solcord-voice-presence]")) {
-            const host = badge.parentElement;
-            if (host) existing.set(host, badge);
-            else badge.remove();
+        for (const badge of this.#presenceBadges) {
+            const host = badge.isConnected ? badge.parentElement : null;
+            if (host) {
+                existing.set(host, badge);
+                continue;
+            }
+            badge.remove();
+            this.#presenceBadges.delete(badge);
         }
-        const removeUnused = (): void => existing.forEach(badge => badge.remove());
+        const removeUnused = (): void => {
+            existing.forEach(badge => {
+                badge.remove();
+                this.#presenceBadges.delete(badge);
+            });
+            this.#presenceSignature = "";
+        };
         if (!connected || !this.#providerReadiness.get("VoiceActivity")) return removeUnused();
         const summary = this.#call?.summary();
         if (!summary?.connected || !summary.participantIds.length) return removeUnused();
@@ -1336,9 +1425,27 @@ this.#scope.listen(document, "input", event => {
         const participants = new Set(summary.participantIds);
         const speakers = new Set(summary.speakerIds);
         const preferences = this.#adapter.voiceActivityPreferences ?? {memberList: true, dmList: true, peopleList: true, highlightCurrentChannel: true, statusIcons: true, currentUser: true};
-        const renderedHosts: HTMLElement[] = [];
-        for (const host of document.querySelectorAll<HTMLElement>("[data-user-id], [data-list-item-id*='members-'], [data-list-item-id*='voice'], [data-list-item-id*='private-channels'], [data-list-item-id*='people']")) {
-            if (host.matches("img,input,br,hr,area,link,meta,source,track,wbr") || renderedHosts.some(parent => parent.contains(host))) continue;
+        // Unchanged participants, speakers and preferences on an unchanged page: the badges are already right.
+        const signature = JSON.stringify([summary.participantIds, summary.speakerIds ?? [], preferences, this.#adapter.voiceActivityCurrentUserId ?? ""]);
+        // Same call, some rows changed: only those rows need a look.
+        const incremental = signature === this.#presenceSignature && changedRoots !== undefined;
+        if (signature === this.#presenceSignature && !incremental) return;
+        const HOSTS = "[data-user-id], [data-list-item-id*='members-'], [data-list-item-id*='voice'], [data-list-item-id*='private-channels'], [data-list-item-id*='people']";
+        const renderedHosts = new Set<HTMLElement>();
+        const insideRendered = (host: HTMLElement): boolean => {
+            for (let parent = host.parentElement; parent; parent = parent.parentElement) if (renderedHosts.has(parent) || (incremental && existing.has(parent))) return true;
+            return false;
+        };
+        const candidates: HTMLElement[] = [];
+        if (incremental) {
+            for (const root of changedRoots) {
+                if (!(root instanceof HTMLElement) || !root.isConnected) continue;
+                if (root.matches(HOSTS)) candidates.push(root);
+                candidates.push(...root.querySelectorAll<HTMLElement>(HOSTS));
+            }
+        }
+        for (const host of incremental ? candidates : document.querySelectorAll<HTMLElement>(HOSTS)) {
+            if (host.matches("img,input,br,hr,area,link,meta,source,track,wbr") || insideRendered(host)) continue;
             const identity = host.dataset.userId ?? host.dataset.listItemId ?? "";
             const userId = identity.match(/(?:^|\D)(\d{1,32})\D*$/)?.[1];
             if (!userId || !participants.has(userId)) continue;
@@ -1348,7 +1455,7 @@ this.#scope.listen(document, "input", event => {
             const isPeople = listIdentity.includes("people") || Boolean(host.closest("[class*='peopleList'], [class*='people_list']"));
             if ((isMember && !preferences.memberList) || (isDm && !preferences.dmList) || (isPeople && !preferences.peopleList)) continue;
             if (userId === this.#adapter.voiceActivityCurrentUserId && !preferences.currentUser) continue;
-            renderedHosts.push(host);
+            renderedHosts.add(host);
             const speaking = speakers.has(userId);
             const presence = speaking && preferences.statusIcons ? "speaking" : "connected";
             const label = speaking && preferences.statusIcons ? "Speaking" : "In voice";
@@ -1362,8 +1469,20 @@ this.#scope.listen(document, "input", event => {
             if (badge.textContent !== label) badge.textContent = label;
             if (badge.getAttribute("aria-label") !== ariaLabel) badge.setAttribute("aria-label", ariaLabel);
             if (!badge.isConnected) host.append(badge);
+            this.#presenceBadges.add(badge);
+        }
+        if (incremental) {
+            // Only a changed row that no longer qualifies loses its badge.
+            for (const host of candidates) {
+                const badge = existing.get(host);
+                if (!badge || renderedHosts.has(host)) continue;
+                badge.remove();
+                this.#presenceBadges.delete(badge);
+            }
+            return;
         }
         removeUnused();
+        this.#presenceSignature = signature;
     }
 
     #startAudioConsole(): void {
@@ -1522,8 +1641,8 @@ this.#scope.listen(document, "input", event => {
         const local = this.#localTranslation.snapshot();
         const selected = this.#adapter.translationPreferences?.provider ?? "off";
         if (local.phase !== "unsupported") {
-            this.#setStatus("translation-desk", selected === "local" ? "degraded" : "ready", selected === "local"
-                ? "Local engine detected. Translation Desk checks the selected language pair before enabling a request."
+            this.#setStatus("translation-desk", "ready", selected === "local"
+                ? "On-device translation is available. Each language pair is checked before its first request."
                 : selected === "off"
                     ? "Ready — provider off. The on-device engine is available; no provider runs until one is selected."
                     : "The selected external provider is ready for reviewed requests; the on-device engine remains available as the private option.", providers);
@@ -1555,7 +1674,9 @@ this.#scope.listen(document, "input", event => {
         const domProviders = providers.some(provider => ["PinDMs", "ServerHider", "EditServers", "ServerDetails"].includes(provider));
         if (domProviders) {
             if (providers.includes("PinDMs")) this.#scope.style("solcord-pinned-dm", "[data-solcord-pinned-dm='true']{position:relative}[data-solcord-pinned-dm='true']::after{content:'Pinned';position:absolute;inset-inline-end:8px;top:4px;padding:1px 5px;border:1px solid color-mix(in srgb,var(--solcord-accent,var(--brand-500)) 55%,transparent);border-radius:3px;color:var(--text-muted);font-size:9px;font-weight:700;letter-spacing:.04em;pointer-events:none}[data-solcord-pinned-dm='true'][data-solcord-pin-icon='false']::after{display:none}[data-solcord-pinned-unread]::before{content:attr(data-solcord-pinned-unread);position:absolute;inset-inline-end:4px;bottom:4px;min-width:15px;padding:1px 4px;border-radius:8px;background:var(--status-danger);color:white;font-size:9px;font-weight:700;text-align:center;pointer-events:none}[data-solcord-pinned-category-first='true']{margin-block-start:26px}[data-solcord-pinned-category-first='true']::before{content:attr(data-solcord-pinned-category-label);position:absolute;inset-inline:8px auto;top:-22px;color:var(--channels-default,var(--text-muted));font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;pointer-events:none}");
-            this.#registerDomSync(() => this.#schedulePeopleDom(), "[data-list-item-id],[class*='guilds'],[class*='privateChannels']");
+            // Only the server rail and the DM list carry pins, hidden servers and aliases;
+            // message rows (also list items) change constantly and never matter here.
+            this.#registerDomSync(() => this.#schedulePeopleDom(), SOLCORD_PEOPLE_LISTS);
             this.#scope.own(() => this.#restorePeopleDom(), "element");
             this.#applyPeopleDom();
         }
@@ -1632,8 +1753,13 @@ this.#scope.listen(document, "input", event => {
         }
         const hidden = new Set(providers.includes("ServerHider") ? state.hiddenGuildIds : []);
         const hideServersNow = hidden.size > 0 && (!peoplePreferences.serverHiderStreamOnly || this.#adapter.streamerModeActive?.() === true);
+        const aliases = providers.includes("EditServers") && Object.keys(state.guildAliases).length > 0;
+        const serverDetails = providers.includes("ServerDetails") && typeof this.#adapter.guildDetails === "function";
         this.#restorePeopleDom();
-        for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='/channels/']")) {
+        // Nothing pinned, hidden, renamed or described: the restore above is the whole pass.
+        if (!pinned.size && !hideServersNow && !aliases && !serverDetails) return;
+        const now = Date.now();
+        for (const link of document.querySelectorAll<HTMLAnchorElement>(SOLCORD_PEOPLE_LINKS)) {
             const match = link.getAttribute("href")?.match(/^\/channels\/(@me|\d{1,32})(?:\/(\d{1,32}))?\/?$/);
             if (!match) continue;
             const [, scopeId, channelId] = match;
@@ -1666,7 +1792,16 @@ this.#scope.listen(document, "input", event => {
                 continue;
             }
             const alias = providers.includes("EditServers") ? state.guildAliases[scopeId] : undefined;
-            const details = providers.includes("ServerDetails") ? this.#adapter.guildDetails?.(scopeId) : undefined;
+            const cacheKey = `${scopeId}\u0000${alias ?? ""}`;
+            const cached = serverDetails ? this.#guildLabelCache.get(cacheKey) : undefined;
+            if (cached && now - cached.at < 60_000) {
+                this.#rememberPeopleDom(link);
+                link.setAttribute("aria-label", cached.label);
+                link.setAttribute("title", cached.label);
+                if (alias) link.dataset.solcordGuildAlias = alias;
+                continue;
+            }
+            const details = serverDetails ? this.#adapter.guildDetails?.(scopeId) : undefined;
             if (!alias && !details) continue;
             this.#rememberPeopleDom(link);
             const label = alias || details?.name || link.getAttribute("aria-label") || "Server";
@@ -1681,6 +1816,10 @@ this.#scope.listen(document, "input", event => {
                 details?.joinedAt ? `joined ${new Date(details.joinedAt).toLocaleDateString()}` : ""
             ].filter(Boolean).join(" · ");
             const fullLabel = detail ? `${label} · ${detail}` : label;
+            if (serverDetails) {
+                if (this.#guildLabelCache.size > 500) this.#guildLabelCache.clear();
+                this.#guildLabelCache.set(cacheKey, {label: fullLabel, at: now});
+            }
             link.setAttribute("aria-label", fullLabel);
             link.setAttribute("title", fullLabel);
             if (alias) link.dataset.solcordGuildAlias = alias;
@@ -1716,9 +1855,13 @@ this.#scope.listen(document, "input", event => {
             const link = value instanceof Element ? value.closest<HTMLAnchorElement>("a[href^='/channels/']") : null;
             return link?.getAttribute("href")?.match(/^\/channels\/(?:@me|\d{1,32})\/(\d{1,32})\/?$/) ? link : undefined;
         };
-        const close = () => {this.#glanceTooltip?.remove(); this.#glanceTooltip = undefined;};
+        let openLink: HTMLAnchorElement | undefined;
+        const close = () => {this.#glanceTooltip?.remove(); this.#glanceTooltip = undefined; openLink = undefined;};
         const open = (link: HTMLAnchorElement) => {
+            // mouseover fires for every child of the same link; the preview is already up.
+            if (link === openLink && this.#glanceTooltip?.isConnected) return;
             close();
+            openLink = link;
             const channelId = link.getAttribute("href")!.match(/(\d{1,32})\/?$/)?.[1];
             if (!channelId) return;
             const loaded = this.#adapter.loadedChannelMessages?.(channelId);
@@ -1791,18 +1934,25 @@ this.#scope.listen(document, "input", event => {
             effectsEnabled: interactionMotionAllowed && providers.includes("DiscordEffects")
         });
         const motionPreferences = this.#adapter.motionPreferences ?? {effect: "signal" as const, particleCount: 10, color: "#9fb8ff", opacityPercent: 42, speedPercent: 100, starAngleDegrees: -28, surfaces: {messages: true, channels: true, servers: true, members: true, modals: true, popouts: true, settings: true, tooltips: true, threads: true}};
-        const surfaceSelectors = providers.includes("BetterAnimations") ? [
-            motionPreferences.surfaces.messages && "#app-mount [id^='chat-messages-']",
-            motionPreferences.surfaces.channels && "#app-mount [data-list-item-id*='channels___']",
-            motionPreferences.surfaces.servers && "#app-mount [data-list-item-id*='guildsnav___']",
-            motionPreferences.surfaces.members && "#app-mount [data-list-item-id*='members-']",
+        const animations = providers.includes("BetterAnimations");
+        // Entrances only where something opens or arrives. Discord re-mounts list rows
+        // while scrolling, so animating every mounted row made lists shimmer and lag;
+        // those surfaces get smooth hover and selection changes instead.
+        const surfaceSelectors = animations ? [
+            motionPreferences.surfaces.messages && "#app-mount li[id^='chat-messages-']:last-of-type",
             motionPreferences.surfaces.modals && "#app-mount [role='dialog']",
-            motionPreferences.surfaces.popouts && "#app-mount [class*='menu_'],#app-mount [class*='popout_']",
+            motionPreferences.surfaces.popouts && "#app-mount [class*='layerContainer_'] :is([class*='menu_'],[class*='popout_'])",
             motionPreferences.surfaces.settings && "#app-mount [class*='contentRegion_'] > [class*='contentColumn_']",
-            motionPreferences.surfaces.tooltips && "#app-mount [role='tooltip']",
-            motionPreferences.surfaces.threads && "#app-mount [class*='threadSidebar_']"
+            motionPreferences.surfaces.tooltips && "#app-mount [role='tooltip']"
         ].filter((selector): selector is string => Boolean(selector)).join(",") : "";
-        if (providers.length && interactionMotionAllowed) scope.style("solcord-native-motion", `:root{--solcord-native-motion:${settings.durationMs}ms}${surfaceSelectors ? `${surfaceSelectors}{animation:solcord-native-enter var(--solcord-native-motion) ease-out}` : ""}@keyframes solcord-native-enter{from{opacity:.72;transform:translateY(3px)}to{opacity:1;transform:none}}.solcord-interaction-effect{position:fixed;z-index:10002;width:18px;height:18px;margin:-9px;border:2px solid var(--solcord-effect-color,var(--solcord-accent,var(--brand-500)));border-radius:50%;pointer-events:none;animation:solcord-native-effect 420ms ease-out forwards}@keyframes solcord-native-effect{from{opacity:var(--solcord-effect-opacity,.42);transform:scale(.35)}to{opacity:0;transform:scale(1.8)}}.solcord-ambient-effect{position:fixed;inset:0;z-index:10000;overflow:hidden;pointer-events:none;contain:strict}.solcord-flow-field{width:100%;height:100%;opacity:var(--solcord-effect-opacity,.42);mix-blend-mode:screen;filter:saturate(.9) contrast(1.04)}html[data-solcord-mode='solcord-light'] .solcord-flow-field,.theme-light .solcord-flow-field{mix-blend-mode:multiply;filter:saturate(.72) contrast(.96)}html[data-solcord-mode='solcord-dark'] .solcord-flow-field{mix-blend-mode:screen;filter:saturate(.9) contrast(1.04)}.solcord-ambient-effect span{position:absolute;opacity:var(--solcord-effect-opacity,.42);will-change:transform,opacity}.solcord-ambient-effect[data-effect='snow'] span{top:-12px;width:6px;height:6px;border-radius:50%;background:var(--solcord-effect-color,var(--text-normal));animation:solcord-fall 9s linear infinite}.solcord-ambient-effect[data-effect='rain'] span{top:-24px;width:2px;height:18px;background:var(--solcord-effect-color,var(--text-muted));animation:solcord-fall 1.8s linear infinite}.solcord-ambient-effect[data-effect='embers'] span{bottom:-10px;width:3px;height:7px;border-radius:55% 45% 50% 50%;background:var(--solcord-effect-color,#ff755f);animation:solcord-rise 10s ease-in infinite;transform-origin:center}.solcord-ambient-effect[data-effect='embers'] span:nth-child(3n){width:2px;height:5px;opacity:calc(var(--solcord-effect-opacity,.42) * .72)}@keyframes solcord-fall{from{transform:translate3d(0,-4vh,0);opacity:0}10%{opacity:var(--solcord-effect-opacity,.42)}to{transform:translate3d(0,105vh,0);opacity:0}}@keyframes solcord-rise{from{transform:translate3d(0,4vh,0) rotate(0deg);opacity:0}14%{opacity:var(--solcord-effect-opacity,.42)}72%{opacity:calc(var(--solcord-effect-opacity,.42) * .7)}to{transform:translate3d(var(--solcord-ember-drift,18px),-108vh,0) rotate(190deg);opacity:0}}`);
+        const rowSelectors = animations ? [
+            motionPreferences.surfaces.channels && "#app-mount [data-list-item-id*='channels___'] :is([class*='link_'],[class*='wrapper_'])",
+            motionPreferences.surfaces.servers && "#app-mount [data-list-item-id*='guildsnav___']",
+            motionPreferences.surfaces.members && "#app-mount [data-list-item-id*='members-'] > *",
+            motionPreferences.surfaces.threads && "#app-mount [class*='threadSidebar_'] [role='listitem']"
+        ].filter((selector): selector is string => Boolean(selector)).join(",") : "";
+        const curve = "var(--solcord-motion-ease,cubic-bezier(.22,1,.36,1))";
+        if (providers.length && interactionMotionAllowed) scope.style("solcord-native-motion", `:root{--solcord-native-motion:calc(${settings.durationMs}ms * var(--solcord-motion-speed,1))}${surfaceSelectors ? `${surfaceSelectors}{animation:solcord-native-enter var(--solcord-native-motion) ${curve} both}` : ""}${rowSelectors ? `${rowSelectors}{transition:background-color var(--solcord-native-motion) ${curve},color var(--solcord-native-motion) ${curve},opacity var(--solcord-native-motion) ${curve}}` : ""}@keyframes solcord-native-enter{from{opacity:0;transform:translateY(var(--solcord-motion-lift,4px)) scale(.985)}to{opacity:1;transform:none}}.solcord-interaction-effect{position:fixed;z-index:10002;width:18px;height:18px;margin:-9px;border:2px solid var(--solcord-effect-color,var(--solcord-accent,var(--brand-500)));border-radius:50%;pointer-events:none;animation:solcord-native-effect 420ms ease-out forwards}@keyframes solcord-native-effect{from{opacity:var(--solcord-effect-opacity,.42);transform:scale(.35)}to{opacity:0;transform:scale(1.8)}}.solcord-ambient-effect{position:fixed;inset:0;z-index:10000;overflow:hidden;pointer-events:none;contain:strict}.solcord-flow-field{width:100%;height:100%;opacity:var(--solcord-effect-opacity,.42);mix-blend-mode:screen;filter:saturate(.9) contrast(1.04)}html[data-solcord-mode='solcord-light'] .solcord-flow-field,.theme-light .solcord-flow-field{mix-blend-mode:multiply;filter:saturate(.72) contrast(.96)}html[data-solcord-mode='solcord-dark'] .solcord-flow-field{mix-blend-mode:screen;filter:saturate(.9) contrast(1.04)}.solcord-ambient-effect span{position:absolute;opacity:var(--solcord-effect-opacity,.42);will-change:transform,opacity}.solcord-ambient-effect[data-effect='snow'] span{top:-12px;width:6px;height:6px;border-radius:50%;background:var(--solcord-effect-color,var(--text-normal));animation:solcord-fall 9s linear infinite}.solcord-ambient-effect[data-effect='rain'] span{top:-24px;width:2px;height:18px;background:var(--solcord-effect-color,var(--text-muted));animation:solcord-fall 1.8s linear infinite}.solcord-ambient-effect[data-effect='embers'] span{bottom:-10px;width:3px;height:7px;border-radius:55% 45% 50% 50%;background:var(--solcord-effect-color,#ff755f);animation:solcord-rise 10s ease-in infinite;transform-origin:center}.solcord-ambient-effect[data-effect='embers'] span:nth-child(3n){width:2px;height:5px;opacity:calc(var(--solcord-effect-opacity,.42) * .72)}@keyframes solcord-fall{from{transform:translate3d(0,-4vh,0);opacity:0}10%{opacity:var(--solcord-effect-opacity,.42)}to{transform:translate3d(0,105vh,0);opacity:0}}@keyframes solcord-rise{from{transform:translate3d(0,4vh,0) rotate(0deg);opacity:0}14%{opacity:var(--solcord-effect-opacity,.42)}72%{opacity:calc(var(--solcord-effect-opacity,.42) * .7)}to{transform:translate3d(var(--solcord-ember-drift,18px),-108vh,0) rotate(190deg);opacity:0}}`);
         this.#setProviderReady("BetterAnimations", providers.includes("BetterAnimations"));
         this.#setProviderReady("DiscordEffects", providers.includes("DiscordEffects"));
         if (providers.includes("DiscordEffects") && interactionMotionAllowed && motionPreferences.effect === "signal") {
@@ -1821,6 +1971,11 @@ this.#scope.listen(document, "input", event => {
             scope.own(() => document.querySelectorAll("[data-solcord-interaction-effect]").forEach(element => element.remove()), "element");
         }
         let backgroundMounted = true;
+        // The workspace-layer rules cost a :has() pass on every style change, so they
+        // exist only while a field runs and leave with this scope.
+        if (providers.includes("DiscordEffects") && ambientEffectsAllowed && ["field", "stars", "work-field", "snow", "rain", "embers"].includes(motionPreferences.effect)) {
+            scope.style("solcord-ambient-shell", SOLCORD_AMBIENT_SHELL_CSS);
+        }
         if (providers.includes("DiscordEffects") && ambientEffectsAllowed && ["field", "stars"].includes(motionPreferences.effect)) {
             backgroundMounted = this.#mountSolFlow(motionPreferences.opacityPercent, motionPreferences.speedPercent, motionPreferences.particleCount, motionPreferences.color);
         }
@@ -1851,6 +2006,11 @@ this.#scope.listen(document, "input", event => {
             }
             document.body.append(container);
             scope.own(() => container.remove(), "element");
+            // Like the canvas fields, particles hold still while Discord is not the focused window.
+            const hold = () => {container.dataset.solcordAmbientHeld = "true";};
+            if (typeof document.hasFocus === "function" && !document.hasFocus()) hold();
+            scope.listen(globalThis, "blur", hold);
+            scope.listen(globalThis, "focus", () => {delete container.dataset.solcordAmbientHeld;});
         }
         const effectLabel: Readonly<Record<typeof motionPreferences.effect, string>> = {
             "off": "Off",
@@ -2128,7 +2288,10 @@ this.#scope.listen(document, "input", event => {
         let timer = 0;
         let frame = 0;
         let costPenalty = 1;
-        const active = () => !document.hidden && document.visibilityState !== "hidden" && (typeof document.hasFocus !== "function" || document.hasFocus());
+        // The Accessibility Toolkit's reduced motion holds every field as well.
+        const active = () => !document.hidden && document.visibilityState !== "hidden"
+            && !document.documentElement.hasAttribute("data-solcord-toolkit-reduced-motion")
+            && (typeof document.hasFocus !== "function" || document.hasFocus());
         const cancelPending = () => {
             if (timer) globalThis.clearTimeout(timer);
             if (frame) cancelAnimationFrame(frame);
@@ -2158,6 +2321,7 @@ this.#scope.listen(document, "input", event => {
         const pause = () => cancelPending();
         const resume = () => schedule();
         scope.listen(document, "visibilitychange", () => active() ? resume() : pause());
+        scope.listen(document, SOLCORD_MOTION_HOLD_EVENT, () => active() ? resume() : pause());
         scope.listen(globalThis, "focus", resume);
         scope.listen(globalThis, "blur", pause);
         scope.own(() => {
@@ -2257,10 +2421,20 @@ this.#scope.listen(document, "input", event => {
                 });
             };
             const observer = this.#domSyncObserver = new MutationObserver(records => {
+                // Filter each record once; every synchronizer then reads the same short list.
+                const relevant: Array<{record: MutationRecord; target: Element | null; attribute: boolean;}> = [];
+                const ownership = new Map<Element, boolean>();
+                for (const record of records) {
+                    const attribute = record.type === "attributes";
+                    if (attribute && !solcordAttributeChangeMatters(record)) continue;
+                    if (!solcordDomMutationsNeedSync([record], ownership)) continue;
+                    relevant.push({record, target: record.target instanceof Element ? record.target : record.target.parentElement, attribute});
+                }
+                if (!relevant.length) return;
                 for (const [synchronize, relevantSelector] of this.#domSyncCallbacks) {
-                    for (const record of records) {
-                        if (!solcordDomMutationsNeedSync([record])) continue;
-                        const target = record.target instanceof Element ? record.target : record.target.parentElement;
+                    for (const {record, target, attribute} of relevant) {
+                        // An attribute change concerns a synchronizer only when the changed element is one it reads.
+                        if (attribute && !target?.matches(relevantSelector)) continue;
                         const roots = this.#pendingDomSync.get(synchronize) ?? new Set<ParentNode>();
                         const nearest = target?.closest(relevantSelector);
                         if (nearest) roots.add(nearest);

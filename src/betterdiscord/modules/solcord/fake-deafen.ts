@@ -83,12 +83,23 @@ export class SolcordFakeDeafenButton {
         if (!body || typeof Observer !== "function") return false;
         this.#lifecycle++;
         this.#status = this.dependencies.getStatus();
-        this.#observer = new Observer(() => {
+        this.#observer = new Observer(records => {
             // Discord mutates chat constantly. Once the owned control is in
             // place, those unrelated mutations must cost no query or queued
             // reconciliation work.
             if (this.#button?.isConnected) return;
-            this.#schedule();
+            // Without a Deafen button on screen (settings, fullscreen), only a batch
+            // that adds a button can bring one back; anything else needs no app-wide query.
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    if (node.nodeType !== 1) continue;
+                    const element = node as Element;
+                    if (element.localName === "button" || element.querySelector("button")) {
+                        this.#schedule();
+                        return;
+                    }
+                }
+            }
         });
         this.#observer.observe(body, {childList: true, subtree: true});
         this.reconcile();

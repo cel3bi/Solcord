@@ -1,5 +1,42 @@
 # Solcord Changelog
 
+## 2.0.6 - Smoother, lighter, nothing clipped
+
+- Less work while Discord runs: under the same Discord-like page activity, Solcord's own script work drops from 8.7 ms to 0.9 ms per frame (about 9.4× less), and the style recalculation its stylesheets cause drops about 39× (4.4 s to 0.1 s over 400 frames in Chromium).
+  - Discord store lookups are cached instead of scanning every store on each call.
+  - People & Spaces rescans only the server rail and DM list, does nothing when nothing is pinned, hidden or renamed, and caches server details for a minute.
+  - The shared page observer checks each change once and ignores avatar and emoji image swaps.
+  - Voice indicators skip calls that did not change, check only rows that changed, and the call timer reuses its badge instead of searching the page.
+  - Friend Watch no longer copies all settings on every user update.
+  - The ambient-field rules load only while a field runs.
+  - The Control Center's layout rules are skipped while it is closed.
+  - Reduced-motion rules cost nothing unless motion is reduced.
+  - Fake Deafen, notices, plugin observers, Layout Collapse, Channel Glance, timestamps and Activity Bridge repeat less work.
+- Smoother motion:
+  - BetterAnimations animates what arrives (the newest message, dialogs, menus, settings, tooltips) instead of every list row Discord re-mounts while scrolling.
+  - Channel, server and member rows fade between hover and selection, and buttons give a little when pressed.
+  - Each Control Center workspace rises in, with springier switches.
+- Each theme moves in its own way: Midnight Glass glides, Signal Block snaps, Workshop springs, Quiet Read barely moves.
+- No more clipping:
+  - DM, channel and member rows use Discord's own correctly sized highlight instead of a second box that spilled past the list.
+  - The server rail keeps Discord's exact width in every theme, so unread pills and badges are no longer cut.
+  - Comfortable density keeps Discord's row heights.
+  - Theme rows no longer add margins or minimum heights inside fixed-height lists.
+- Updating keeps your theme: an unedited theme from an earlier Solcord version moves to the new version before Discord opens, so it stays on instead of being switched off as changed. Rolling back an older setup still removes it.
+- Nothing runs in the background without a reason:
+  - The call timer ticks only during a call, not every second all day.
+  - Snow, rain and ember backgrounds hold still while Discord is not the focused window, like the canvas backgrounds already did.
+  - The Accessibility Toolkit's Reduced motion also stops animated backgrounds.
+  - Activity Bridge skips its status check while Discord is hidden.
+  - With every feature on and no call, Solcord's idle work drops from 72 to 12 wake-ups a minute.
+- Fixes:
+  - New messages, DM rows and member rows are decorated again as they arrive (complete timestamps, voice badges, pinned DMs after Discord redraws a list). Solcord's own page-wide settings were making every change look like its own.
+  - Translation Desk shows Ready when the on-device translator is available, instead of Degraded.
+  - Appearance says when the chosen animated background is paused by your Motion or performance setting, with a one-click way to run it.
+  - Layout Collapse's "Show hidden panels" button moves when the account panel grows during a quiet moment.
+  - Activity Bridge and Friend Watch status text no longer sticks on "Starting" or on an old error.
+  - Complete timestamps follow a system time-zone change within a minute.
+
 ## 2.0.5 - Ready for Discord's Rust launcher
 
 Works with Discord's new Rust launcher and updater on Windows and Mac, and stays on after every Discord update. Phoenix, Discord's Rust app, has no web layer, so Solcord runs in the classic app.

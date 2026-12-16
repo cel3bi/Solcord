@@ -25,13 +25,13 @@ const AnchorClasses: {anchor: string; anchorUnderlineOnHover: string;} = getByKe
 }) || {anchor: "anchor-3Z-8Bb", anchorUnderlineOnHover: "anchorUnderlineOnHover-2ESHQB"};
 
 const defaultFooter = <Text>
-    <a className={`${AnchorClasses.anchor} ${AnchorClasses.anchorUnderlineOnHover}`} href="https://github.com/celubos/Solcord/issues" rel="noopener noreferrer" target="_blank">Solcord issues</a>
+    <a className={`${AnchorClasses.anchor} ${AnchorClasses.anchorUnderlineOnHover}`} href="https://github.com/cel3bi/Solcord/issues" rel="noopener noreferrer" target="_blank">Solcord issues</a>
     {" · "}
     <a className={`${AnchorClasses.anchor} ${AnchorClasses.anchorUnderlineOnHover}`} href="https://github.com/BetterDiscord/BetterDiscord" rel="noopener noreferrer" target="_blank">Based on BetterDiscord</a>
 </Text>;
 
 const github = <DiscordModules.Tooltip color="primary" position="top" text={t("Socials.github")}>
-    {p => <a {...p} className="bd-social" href="https://github.com/celubos/Solcord" rel="noopener noreferrer" target="_blank">
+    {p => <a {...p} className="bd-social" href="https://github.com/cel3bi/Solcord" rel="noopener noreferrer" target="_blank">
         <GithubIcon size="18px" />
     </a>}
 </DiscordModules.Tooltip>;

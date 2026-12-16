@@ -356,6 +356,9 @@ class PluginManager extends AddonManager<Plugin> {
     }
 
     onMutation(mutation: MutationRecord) {
+        // Runs for every mutation record on the page. The hook table changes only when
+        // a failing observer gets its plugin quarantined, so rebuild it only then.
+        let failed = false;
         for (let i = 0; i < this.addonList.length; i++) {
             if (!this.state[this.addonList[i].id]) continue;
             const plugin = this.addonList[i].instance;
@@ -365,11 +368,12 @@ class PluginManager extends AddonManager<Plugin> {
                 }
             }
             catch (err) {
+                failed = true;
                 this.recordDoctorFailure(this.addonList[i], "mutation", err);
                 Logger.stacktrace(this.name, `Unable to fire observer for ${this.addonList[i].name} v${this.addonList[i].version}`, err as Error);
             }
         }
-        this.#refreshRuntimeHooks();
+        if (failed) this.#refreshRuntimeHooks();
     }
 
     private recordDoctorFailure(plugin: Plugin, phase: AddonFailure["phase"], error: unknown, cleanupAlreadyAttempted = false) {

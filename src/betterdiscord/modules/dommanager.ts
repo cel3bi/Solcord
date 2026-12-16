@@ -198,17 +198,18 @@ export default class DOMManager {
      * @param callback Function to be performed on event
      */
     static onRemoved(node: Node, callback: () => void) {
-        const observer = new MutationObserver((mutations) => {
-            for (let m = 0; m < mutations.length; m++) {
-                const mutation = mutations[m];
-                const nodes = Array.from(mutation.removedNodes);
-                const directMatch = nodes.indexOf(node) > -1;
-                const parentMatch = nodes.some(parent => parent.contains(node));
-                if (directMatch || parentMatch) {
-                    observer.disconnect();
-                    callback();
-                }
+        // Some of these watchers live for the whole session, so each page change costs
+        // one isConnected read instead of a contains() walk over every removed node,
+        // and the callback fires exactly once.
+        let attached = node.isConnected;
+        const observer = new MutationObserver(() => {
+            if (node.isConnected) {
+                attached = true;
+                return;
             }
+            if (!attached) return;
+            observer.disconnect();
+            callback();
         });
 
         observer.observe(document.body, {subtree: true, childList: true});

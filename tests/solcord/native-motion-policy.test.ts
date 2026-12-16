@@ -63,6 +63,10 @@ describe("Solcord native motion performance policy", () => {
     });
 
     test("ignores DOM feedback created only by Solcord-owned surfaces", async () => {
+        // Production keeps page-wide preferences on <html> and <body>; they must not
+        // make every page change look like Solcord's own feedback.
+        document.documentElement.dataset.solcordMode = "solcord-dark";
+        document.body.dataset.solcordFixtureRoot = "true";
         const host = document.createElement("div");
         const ownedNode = document.createElement("span");
         ownedNode.dataset.solcordComposerCount = "true";
@@ -86,6 +90,8 @@ describe("Solcord native motion performance policy", () => {
         externalObserver.disconnect();
         expect(solcordDomMutationsNeedSync(records)).toBe(true);
         host.remove();
+        delete document.documentElement.dataset.solcordMode;
+        delete document.body.dataset.solcordFixtureRoot;
     });
 
     test("background blending respects explicit appearance under native light ancestry", () => {
@@ -162,6 +168,25 @@ describe("Solcord native motion performance policy", () => {
         expect(runtime).toContain("reducedMotionQuery.addEventListener(\"change\", onReducedMotionChange)");
         expect(runtime).toContain("this.#rootScope.own(() => reducedMotionQuery.removeEventListener(\"change\", onReducedMotionChange), \"listener\")");
         expect(runtime.indexOf("this.#curatedScope.dispose();")).toBeLessThan(runtime.indexOf("const nativeSuite = new SolcordNativeSuiteController"));
+    });
+
+    test("the costly workspace-layer sheet exists only while an ambient field is mounted", () => {
+        const {controller} = startMotion("balanced", "full", false);
+        expect(document.querySelector("[data-solcord-ambient-effect]")).not.toBeNull();
+        expect(document.getElementById("solcord-ambient-shell")?.textContent).toContain(":has([class*=\"peopleColumn_\"]");
+        controller.configureMotion(motionPreferences, {effectiveMotion: "full", ambientEffects: false}, {DiscordEffects: true, BetterAnimations: false});
+        expect(document.querySelector("[data-solcord-ambient-effect]")).toBeNull();
+        expect(document.getElementById("solcord-ambient-shell")).toBeNull();
+    });
+
+    test("BetterAnimations animates arrivals, not every re-mounted list row", () => {
+        const {controller} = startMotion("balanced", "full", false);
+        controller.configureMotion(motionPreferences, {effectiveMotion: "full", ambientEffects: true}, {DiscordEffects: true, BetterAnimations: true});
+        const css = document.getElementById("solcord-native-motion")!.textContent!;
+        expect(css).toContain("#app-mount li[id^='chat-messages-']:last-of-type,");
+        expect(css).not.toContain("#app-mount [id^='chat-messages-']");
+        expect(css).not.toMatch(/\[data-list-item-id\*='(?:channels___|guildsnav___|members-)'\][^{]*\{animation/);
+        expect(css).toContain("transition:background-color");
     });
 
     test("a background never enables the separate surface-animation provider", () => {
@@ -253,6 +278,21 @@ describe("Solcord native motion performance policy", () => {
         expect(subtle.controller.statuses().find(status => status.id === "motion-studio")?.detail).toContain("Rain is off under the current performance policy");
         subtle.controller.dispose();
         subtle.scope.dispose();
+    });
+
+    test("particle backgrounds hold still while Discord is not the focused window and resume on focus", () => {
+        const {controller, scope} = startMotion("visual", "full", false);
+        const effect = document.querySelector<HTMLElement>("[data-solcord-ambient-effect][data-effect='rain']")!;
+        globalThis.dispatchEvent(new Event("blur"));
+        expect(effect.dataset.solcordAmbientHeld).toBe("true");
+        globalThis.dispatchEvent(new Event("focus"));
+        expect(effect.dataset.solcordAmbientHeld).toBeUndefined();
+        const css = readFileSync(resolve(import.meta.dir, "../../src/betterdiscord/styles/solcord.css"), "utf8");
+        expect(css).toMatch(/\[data-solcord-ambient-held\] > \* \{\s*animation-play-state: paused !important;/);
+        controller.dispose();
+        scope.dispose();
+        globalThis.dispatchEvent(new Event("blur"));
+        expect(document.querySelector("[data-solcord-ambient-effect]")).toBeNull();
     });
 
     test("effective Reduced starts no motion-owned styles, listeners, timers, canvases, or observers", () => {

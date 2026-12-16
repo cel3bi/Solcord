@@ -165,7 +165,8 @@ const SOLCORD_PRESENTATION_ATTRIBUTES = [
     "data-solcord-message-shape",
     "data-solcord-performance",
     "data-solcord-effective-motion",
-    "data-solcord-ambient-motion"
+    "data-solcord-ambient-motion",
+    "data-solcord-reduced-motion"
 ] as const;
 
 function useFullShellAppearancePreview(appearance: SolcordAppearancePreferences, performanceProfile: SolcordPerformanceProfile): void {
@@ -182,6 +183,8 @@ function useFullShellAppearancePreview(appearance: SolcordAppearancePreferences,
         const policy = resolveSolcordPerformancePolicy(performanceProfile, appearance.motion, reducedByOs);
         root.dataset.solcordEffectiveMotion = policy.effectiveMotion;
         root.dataset.solcordAmbientMotion = String(policy.ambientEffects);
+        if (appearance.motion === "reduced" || policy.effectiveMotion === "reduced") root.dataset.solcordReducedMotion = "true";
+        else delete root.dataset.solcordReducedMotion;
         return () => {
             for (const [attribute, value] of previous) {
                 if (value === null) root.removeAttribute(attribute);

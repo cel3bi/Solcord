@@ -367,12 +367,15 @@ html[data-solcord-density] :is(#app-mount, .theme-dark, .theme-darker, .theme-mi
     --custom-message-spacing-vertical-container-cozy: var(--sc-density-message-space);
 }
 
-html[data-solcord-density] #app-mount :is([class*="sidebarList_"], [class*="privateChannels_"]) :is([class*="link_"], [class*="channel_"]) {
+/* Comfortable is Discord's own row geometry. Only compact tightens rows, and
+ * never DM rows: their avatars, close buttons and activity lines need Discord's
+ * height, and a shorter outer row let them spill into their neighbours. */
+html[data-solcord-density="compact"] #app-mount [class*="sidebarList_"] [class*="link_"] {
     height: var(--sc-density-channel-height);
     min-height: var(--sc-density-channel-height);
 }
-html[data-solcord-density] #app-mount [class*="membersWrap_"] [class*="member_"] { height: var(--sc-density-member-height); min-height: var(--sc-density-member-height); }
-html[data-solcord-density] #app-mount [class*="peopleListItem_"] { height: var(--sc-density-friend-height); min-height: var(--sc-density-friend-height); }
+html[data-solcord-density="compact"] #app-mount [class*="membersWrap_"] [class*="member_"] { height: var(--sc-density-member-height); min-height: var(--sc-density-member-height); }
+html[data-solcord-density="compact"] #app-mount [class*="peopleListItem_"] { height: var(--sc-density-friend-height); min-height: var(--sc-density-friend-height); }
 html[data-solcord-density] #app-mount [class*="channelTextArea_"] [class*="scrollableContainer_"] { min-height: var(--sc-density-composer-height); }
 html[data-solcord-density="compact"] #app-mount li[id^="chat-messages-"] { margin-block: 0; padding-block: 1px; }
 html[data-solcord-density="comfortable"] #app-mount li[id^="chat-messages-"] { padding-block: 3px; }
@@ -414,12 +417,53 @@ html[data-solcord-effective-motion="full"] { --sc-motion-duration: 180ms; --sc-m
 html[data-solcord-effective-motion="subtle"] { --sc-motion-duration: 110ms; --sc-motion-ease: ease-out; }
 html[data-solcord-effective-motion="reduced"] { --sc-motion-duration: 0.01ms; --sc-motion-ease: linear; }
 
-html[data-solcord-effective-motion] #app-mount :is([class*="sidebarList_"], [class*="privateChannels_"], [class*="membersWrap_"], [class*="peopleList_"]) :is([class*="link_"], [class*="channel_"], [class*="member_"], [class*="peopleListItem_"]),
-html[data-solcord-effective-motion] #app-mount [class*="panels_"] :is(button, [role="button"]) {
-    transition-duration: var(--sc-motion-duration);
-    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-    transition-timing-function: var(--sc-motion-ease);
+/* Motion layer shared by every theme. Themes give it a character with three
+ * tokens on :root: --solcord-motion-ease (curve), --solcord-motion-speed
+ * (duration multiplier) and --solcord-motion-lift (entrance travel). Only
+ * opacity, transform and colors animate, so nothing here triggers layout. */
+html[data-solcord-effective-motion] {
+    --sc-motion-base: calc(var(--sc-motion-duration) * var(--solcord-motion-speed, 1));
+    --sc-motion-fast: calc(var(--sc-motion-duration) * 0.65 * var(--solcord-motion-speed, 1));
+    --sc-motion-curve: var(--solcord-motion-ease, var(--sc-motion-ease));
+    --sc-motion-lift: var(--solcord-motion-lift, 6px);
 }
+
+@keyframes solcord-enter-rise { from { opacity: 0; transform: translateY(var(--sc-motion-lift, 6px)); } }
+
+html[data-solcord-effective-motion] #app-mount :is([class*="sidebarList_"], [class*="privateChannels_"], [class*="membersWrap_"], [class*="peopleList_"]) :is([class*="link_"], [class*="channel_"], [class*="interactive_"], [class*="member_"], [class*="peopleListItem_"]),
+html[data-solcord-effective-motion] #app-mount [class*="panels_"] :is(button, [role="button"]),
+html[data-solcord-effective-motion] #app-mount li[id^="chat-messages-"],
+html[data-solcord-effective-motion] #app-mount [class*="channelTextArea_"] {
+    transition-duration: var(--sc-motion-fast);
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-timing-function: var(--sc-motion-curve);
+}
+
+/* Pressed buttons give way a little. Entrances of Discord's own menus, dialogs
+ * and tooltips belong to Motion Studio, which the user can turn off per surface. */
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) #app-mount :is([class*="lookFilled_"], [class*="panels_"] button):not(:disabled):active {
+    transform: scale(0.96);
+}
+
+/* Control Center: each workspace rises in, sections a beat apart. */
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-workspace > * {
+    animation: solcord-enter-rise var(--sc-motion-base) var(--sc-motion-curve) both;
+}
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-workspace > :nth-child(2) { animation-delay: calc(var(--sc-motion-fast) * 0.3); }
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-workspace > :nth-child(3) { animation-delay: calc(var(--sc-motion-fast) * 0.6); }
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-workspace > :nth-child(n + 4) { animation-delay: calc(var(--sc-motion-fast) * 0.9); }
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-panel details[open] > :not(summary),
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-local-overlay > * {
+    animation: solcord-enter-rise var(--sc-motion-base) var(--sc-motion-curve) both;
+}
+html[data-solcord-effective-motion] .solcord-workspace-nav button,
+html[data-solcord-effective-motion] :is(.solcord-action, .solcord-local-button) {
+    transition: color var(--sc-motion-fast) var(--sc-motion-curve), background-color var(--sc-motion-fast) var(--sc-motion-curve), border-color var(--sc-motion-fast) var(--sc-motion-curve), box-shadow var(--sc-motion-base) var(--sc-motion-curve), transform var(--sc-motion-fast) var(--sc-motion-curve);
+}
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) :is(.solcord-action, .solcord-local-button):not(:disabled):active { transform: translateY(1px) scale(0.98); }
+html[data-solcord-effective-motion] .solcord-switch-track { transition: background-color var(--sc-motion-base) var(--sc-motion-curve), border-color var(--sc-motion-base) var(--sc-motion-curve); }
+html[data-solcord-effective-motion] .solcord-switch-thumb { transition: transform var(--sc-motion-base) cubic-bezier(0.34, 1.5, 0.64, 1), box-shadow var(--sc-motion-fast) ease-out; }
+html:is([data-solcord-effective-motion="full"], [data-solcord-effective-motion="subtle"]) .solcord-switch > input:not(:disabled):active + .solcord-switch-track .solcord-switch-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--sc-accent) 28%, transparent); }
 
 /* Defense in depth: the runtime also avoids creating these nodes when the
  * resolved policy forbids ambient work. If a stale adapter survives a live
@@ -428,59 +472,26 @@ html[data-solcord-effective-motion] #app-mount [class*="panels_"] :is(button, [r
     z-index: 0 !important;
 }
 
-/* A field lives behind #app-mount. Only open the native workspace layers
- * above it, never floating surfaces or individual media tiles. The leaf
- * checks make changed Discord layouts fall back to their ordinary paint. */
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount :is(
-[class*="appAsidePanelWrapper_"],
-[data-app-not-dev-tools],
-[class*="app_"],
-[class*="layers_"],
-[data-layer="base"],
-[class*="base_"],
-[class*="content_"],
-[class*="page_"],
-[class*="container_"],
-[class*="tabBody_"],
-[class*="sidebar_"]
-):has([class*="peopleColumn_"], [class*="chatContent_"], [class*="sidebarList_"]) {
-    background-color: transparent !important;
+[data-solcord-ambient-held] > * {
+    animation-play-state: paused !important;
 }
 
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount [class*="app_"]:has(> [class*="layers_"] [data-layer="base"]) > [class*="bg_"] {
-    background-color: transparent !important;
-}
-
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount [data-layer="base"] :is(
-[class*="peopleColumn_"],
-[class*="peopleList_"],
-[class*="nowPlayingColumn_"],
-[class*="chatContent_"],
-[class*="sidebarList_"],
-[class*="privateChannels_"],
-[class*="guilds_"],
-[class*="membersWrap_"]
-) {
-    background-color: transparent !important;
-}
-
-html[data-solcord-ambient-motion="true"]:not([data-solcord-effective-motion="reduced"]) body:has(> [data-solcord-ambient-effect]) #app-mount [data-layer="base"] :is([class*="sidebarList_"], [class*="privateChannels_"], [class*="guilds_"], [class*="membersWrap_"]) > [class*="scroller_"] {
-    background-color: transparent !important;
-}
+/* The rules that open Discord's workspace layers over an ambient field live in
+ * solcord-ambient.css and are injected only while a field is mounted. */
 
 html[data-solcord-ambient-motion="false"] [data-solcord-ambient-effect],
-html[data-solcord-effective-motion="reduced"] [data-solcord-ambient-effect] {
+html[data-solcord-effective-motion="reduced"] [data-solcord-ambient-effect],
+html[data-solcord-toolkit-reduced-motion] [data-solcord-ambient-effect] {
     display: none !important;
     visibility: hidden !important;
     animation: none !important;
 }
 
-html[data-solcord-motion="reduced"] #app-mount *,
-html[data-solcord-motion="reduced"] #app-mount *::before,
-html[data-solcord-motion="reduced"] #app-mount *::after,
-html[data-solcord-effective-motion="reduced"] #app-mount *,
-html[data-solcord-effective-motion="reduced"] #app-mount *::before,
-html[data-solcord-effective-motion="reduced"] #app-mount *::after {
+/* data-solcord-reduced-motion exists only while motion is reduced (by the user's
+ * Motion setting or the system), so these universal rules cost nothing otherwise. */
+html[data-solcord-reduced-motion] #app-mount *,
+html[data-solcord-reduced-motion] #app-mount *::before,
+html[data-solcord-reduced-motion] #app-mount *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
@@ -556,6 +567,8 @@ html[data-solcord-effective-motion="subtle"] .solcord-panel :is(button, input, s
 .solcord-pulse-danger { border-left-color: var(--sc-danger); }
 .solcord-appearance-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sc-space-3); }
 .solcord-appearance-controls label { display: grid; gap: 5px; color: var(--sc-muted); font-size: 12px; }
+.solcord-appearance-controls > .solcord-ambient-paused-hint { grid-column: 1 / -1; margin: 0; }
+.solcord-ambient-paused-hint .solcord-text-button { min-height: 0; }
 .solcord-effect-color { display: grid; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; }
 .solcord-effect-color legend { margin-bottom: 6px; padding: 0; color: var(--sc-muted); font-size: 12px; }
 .solcord-effect-color > div { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -1297,21 +1310,21 @@ button.solcord-fake-deafen-button:disabled { cursor: wait; opacity: 0.58; }
 /* Let Discord's settings content wrappers shrink with the active window.
  * These selectors only match while Solcord owns the current settings pane;
  * the native rail remains available until the genuinely narrow breakpoint. */
-#app-mount [class*="container_"]:has(.solcord-panel) > [class*="content_"] { flex: 1 1 auto; min-width: 0; }
-#app-mount [class*="content_"]:has(.solcord-panel) [class*="contentBody_"],
-#app-mount [class*="contentBody_"]:has(.solcord-panel) > [class*="scroller_"],
-#app-mount [class*="contentRegion_"]:has(.solcord-panel),
-#app-mount [class*="contentRegionScroller_"]:has(.solcord-panel),
-#app-mount [class*="contentColumn_"]:has(.solcord-panel),
-#app-mount [class*="customColumn_"]:has(.solcord-panel) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
-#app-mount [class*="contentBody_"]:has(.solcord-panel) > [class*="scroller_"] > :is([class*="panel_"], :has(> .solcord-panel)) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; margin: 0; padding: 0; }
+html[data-solcord-panel-open] #app-mount [class*="container_"]:has(.solcord-panel) > [class*="content_"] { flex: 1 1 auto; min-width: 0; }
+html[data-solcord-panel-open] #app-mount [class*="content_"]:has(.solcord-panel) [class*="contentBody_"],
+html[data-solcord-panel-open] #app-mount [class*="contentBody_"]:has(.solcord-panel) > [class*="scroller_"],
+html[data-solcord-panel-open] #app-mount [class*="contentRegion_"]:has(.solcord-panel),
+html[data-solcord-panel-open] #app-mount [class*="contentRegionScroller_"]:has(.solcord-panel),
+html[data-solcord-panel-open] #app-mount [class*="contentColumn_"]:has(.solcord-panel),
+html[data-solcord-panel-open] #app-mount [class*="customColumn_"]:has(.solcord-panel) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+html[data-solcord-panel-open] #app-mount [class*="contentBody_"]:has(.solcord-panel) > [class*="scroller_"] > :is([class*="panel_"], :has(> .solcord-panel)) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; margin: 0; padding: 0; }
 
 /* Discord's settings rail otherwise consumes nearly the entire 320px viewport.
  * Collapse it only while the Solcord panel is active; other settings pages keep
  * Discord's native responsive behavior. */
 @media (max-width: 640px) {
-    #app-mount [class*="container_"]:has(.solcord-panel) > aside[class*="sidebar_"] { display: none; }
-    #app-mount [class*="container_"]:has(.solcord-panel) > [class*="content_"] { width: 100%; }
+    html[data-solcord-panel-open] #app-mount [class*="container_"]:has(.solcord-panel) > aside[class*="sidebar_"] { display: none; }
+    html[data-solcord-panel-open] #app-mount [class*="container_"]:has(.solcord-panel) > [class*="content_"] { width: 100%; }
     .solcord-panel { box-sizing: border-box; width: 100%; max-width: 100%; padding-right: 12px; padding-left: 12px; }
 }
 

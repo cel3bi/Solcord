@@ -92,17 +92,17 @@ const LEGACY_SOLCORD_THEME_SHA256: Readonly<Record<string, ReadonlySet<string>>>
     // Exact hashes from shipped, completed setup generations. A completed
     // journal remains verifiable after an upgrade without accepting arbitrary
     // files or weakening the current catalog policy.
-    "Solcord-Default.theme.css": new Set(["411c277ccfecd53c28a344f22f66c2ac28a6ea16533d4365ddd9a24e80e5f536", "0056bcf888af2f5c9e43ae14ae299fa63dfa6ef0f1f29ece9af6e42536ac0765", "50aaa06cf3dc7ee910e6049035224d960fdf0b51c47dd4b1adecce01d148000b", "04b664abb2d089644e2faf680928b79ff2782058c42b9974666ceb978aa6a8f8"]),
-    "Solcord-ObsidianThread.theme.css": new Set(["da8058f1f0ad765654d11906cff1e2e71c13e1c60bf8d79f6a110435557b3ff8", "7cdb781861ec59bab0378b8b0e64dda97ba2eb43531b7fdcd2888e4350a2c128", "2f45ef7e3588100a23a63d026620ab71781dbb51e2dddaa5a4edb2b37f8b4938", "8be041a038f7b7a601632e27dae0c1bd5b07fa9b22982192912a5a92e4f3bab9"]),
-    "Solcord-CarbonEmber.theme.css": new Set(["6b4bd267a172f2eaf2c5847d47305862e411e5b3b35a025169d796caf914de8d", "ac8bcca42f1712538d840f669551ddb119b36d9490978bfb9fd07e1dbb826184", "7ef521640e254c42d1ac33de3938ce65b897183c5e8ff134713bcf7fde9d459d", "ccf2e481b2586cc133c7ce64cae04d9f561cb005421061224d6185d88c3972a9"]),
-    "Solcord-MidnightGlass.theme.css": new Set(["2f29872d7e225e71e03810805f7033b43930f9d9e02840fe37d2014c4c835801", "1d7ff58696b495a6a3cd67d0702ef95f8d3e90d77993e95ab2143e3992ccb483", "3ba5ee16dd488292cbbbb87a7472285a58347d745d2a8ca765e341376cc6d11b", "6159a4b043a2e1975239c344ab34e4069b6d44e23463a906952b7149b1e4451b"]),
-    "Solcord-PaperSignal.theme.css": new Set(["23ec183af6391d2dbc7ec73fd36b953ebe39735965203ce7d2b4b59df66c0cd4", "9c6fc63aa4299881ebf3b7f6a442a7e27aca376e751f7e5f0b82900c6e9c46b9", "8f135c69e61499b660850016a6acbee7b92cf971264de5fd4bf595622690e00d", "db3ec833356f7f44c3d18ab3396c52d69ab8f9c7ba2500e7d6dbac9741f90482", "4d39b5bfcc9592c733b1a55af8dbe76d1b42c9d51e1ee138aa42b46bef087a3b"]),
-    "Solcord-Threadline.theme.css": new Set(["722537b7bde7146a00b8ed4ae7f407a36b65a8f877208ae967a2da3132e3c26e", "332608df6d5b7eba3f1688ada59e9ec7aa24dde90c832f4db88989e4cd3500bb"]),
-    "Solcord-SignalBlock.theme.css": new Set(["02d28e95a841743bb2e8e63d43b20618e71afdda33e2cfc89dacd68504afdac0", "2084412cb304af92db7a21d4f9473ba9af24fb149da9385bfc282374c581ffda"]),
-    "Solcord-RelayClassic.theme.css": new Set(["e7e78d4995cfc233a92dd2c10135e76ec918eb86dac0cae70cbafeab7cce1faa", "f94e6b71f777fd59dc69a978d3e24f487e119ec4b5308053a47b73b77f28a79f"]),
-    "Solcord-Workshop.theme.css": new Set(["ceb581b50dd0fc51aeb76359a8a68ae532996c4e4774917ea7196584fcb6067c", "b9c0f371de5726d96643a723257eacb041a58b52b509b5e51f8d56e97d5b83ae"]),
-    "Solcord-QuietRead.theme.css": new Set(["dc8d3e5eab2e599785d9b5bd997f1183e2937113c7bd864bd7a5b96525635e47", "580bdcd0a0ef19f0fc894e674bd4c150a92a0bae20047272a48f1dcce5db0340"]),
-    "Solcord-NightTransit.theme.css": new Set(["36bfabf3f165e5db9cd7abd16c42413f6d601a5169d660bbd90e8b06fc07b625", "245f2731675eacb0c65e42fba19e5aad9619c83ab0d95a6a27699951ec61e30d"])
+    "Solcord-Default.theme.css": new Set(["411c277ccfecd53c28a344f22f66c2ac28a6ea16533d4365ddd9a24e80e5f536", "0056bcf888af2f5c9e43ae14ae299fa63dfa6ef0f1f29ece9af6e42536ac0765", "50aaa06cf3dc7ee910e6049035224d960fdf0b51c47dd4b1adecce01d148000b", "04b664abb2d089644e2faf680928b79ff2782058c42b9974666ceb978aa6a8f8", "c827959b57ec59e06ed2313316260a0dd9e6915cbd3b94269c190757080a2eab"]),
+    "Solcord-ObsidianThread.theme.css": new Set(["da8058f1f0ad765654d11906cff1e2e71c13e1c60bf8d79f6a110435557b3ff8", "7cdb781861ec59bab0378b8b0e64dda97ba2eb43531b7fdcd2888e4350a2c128", "2f45ef7e3588100a23a63d026620ab71781dbb51e2dddaa5a4edb2b37f8b4938", "8be041a038f7b7a601632e27dae0c1bd5b07fa9b22982192912a5a92e4f3bab9", "365e1f301f6f0d202643d9e298076b797db155d194ac29e22c724308156603f4"]),
+    "Solcord-CarbonEmber.theme.css": new Set(["6b4bd267a172f2eaf2c5847d47305862e411e5b3b35a025169d796caf914de8d", "ac8bcca42f1712538d840f669551ddb119b36d9490978bfb9fd07e1dbb826184", "7ef521640e254c42d1ac33de3938ce65b897183c5e8ff134713bcf7fde9d459d", "ccf2e481b2586cc133c7ce64cae04d9f561cb005421061224d6185d88c3972a9", "ff86b971fa0dfa6c6aab03a6b47d48529ab9d835cb214bda9441c819a149e502"]),
+    "Solcord-MidnightGlass.theme.css": new Set(["2f29872d7e225e71e03810805f7033b43930f9d9e02840fe37d2014c4c835801", "1d7ff58696b495a6a3cd67d0702ef95f8d3e90d77993e95ab2143e3992ccb483", "3ba5ee16dd488292cbbbb87a7472285a58347d745d2a8ca765e341376cc6d11b", "6159a4b043a2e1975239c344ab34e4069b6d44e23463a906952b7149b1e4451b", "805c72842b1d62003d443e07336ce5d4a3eed86d49f18f4db37ae13b658cff39"]),
+    "Solcord-PaperSignal.theme.css": new Set(["23ec183af6391d2dbc7ec73fd36b953ebe39735965203ce7d2b4b59df66c0cd4", "9c6fc63aa4299881ebf3b7f6a442a7e27aca376e751f7e5f0b82900c6e9c46b9", "8f135c69e61499b660850016a6acbee7b92cf971264de5fd4bf595622690e00d", "db3ec833356f7f44c3d18ab3396c52d69ab8f9c7ba2500e7d6dbac9741f90482", "4d39b5bfcc9592c733b1a55af8dbe76d1b42c9d51e1ee138aa42b46bef087a3b", "94b500ab8de7cea5b3fdbb1911b0f8620258b6eb15a7ec0b42f84e702034d376"]),
+    "Solcord-Threadline.theme.css": new Set(["722537b7bde7146a00b8ed4ae7f407a36b65a8f877208ae967a2da3132e3c26e", "332608df6d5b7eba3f1688ada59e9ec7aa24dde90c832f4db88989e4cd3500bb", "b48e08bf849c05fc25dd14902f0ecb247b06278b4d072148111ad72db0166d87"]),
+    "Solcord-SignalBlock.theme.css": new Set(["02d28e95a841743bb2e8e63d43b20618e71afdda33e2cfc89dacd68504afdac0", "2084412cb304af92db7a21d4f9473ba9af24fb149da9385bfc282374c581ffda", "9d04cefb0123e5c356a2040d5ba10fe44473aa5ce05b601dfb6e1460596cc5f4"]),
+    "Solcord-RelayClassic.theme.css": new Set(["e7e78d4995cfc233a92dd2c10135e76ec918eb86dac0cae70cbafeab7cce1faa", "f94e6b71f777fd59dc69a978d3e24f487e119ec4b5308053a47b73b77f28a79f", "c75251ae9e543177a3e4209ca186fc75541bf83573a5800691da001546e09e77"]),
+    "Solcord-Workshop.theme.css": new Set(["ceb581b50dd0fc51aeb76359a8a68ae532996c4e4774917ea7196584fcb6067c", "b9c0f371de5726d96643a723257eacb041a58b52b509b5e51f8d56e97d5b83ae", "7c8a0681d476ea4cddfc7509da13e2febfca23d73c80477a149335a76d9dac9a"]),
+    "Solcord-QuietRead.theme.css": new Set(["dc8d3e5eab2e599785d9b5bd997f1183e2937113c7bd864bd7a5b96525635e47", "580bdcd0a0ef19f0fc894e674bd4c150a92a0bae20047272a48f1dcce5db0340", "36be0d64c80365e6e7610ccefda3d59ef1aad8fe0995881e169d4254f29367ef"]),
+    "Solcord-NightTransit.theme.css": new Set(["36bfabf3f165e5db9cd7abd16c42413f6d601a5169d660bbd90e8b06fc07b625", "245f2731675eacb0c65e42fba19e5aad9619c83ab0d95a6a27699951ec61e30d", "3d297e7d54e7d38b97e3518bcb47ac0546f177baab70957f28286ee2ff9cb9cf"])
 };
 
 function digest(value: Buffer | string): string {
@@ -355,9 +355,48 @@ export class SolcordSetupTransactions {
             const records: SetupIntegrityRecord[] = [];
             for (const candidate of SOLCORD_RUNTIME_ADDONS) records.push(this.#auditCandidate("addon", candidate.name, "plugin", candidate.fileName, candidate.sourceSha256));
             for (const candidate of SOLCORD_RUNTIME_DEPENDENCIES) records.push(this.#auditCandidate("dependency", candidate.name, "plugin", candidate.fileName, candidate.sourceSha256));
+            // Themes are carried forward once at startup, before Discord's window
+            // watches the folder; the audit only reports what is on disk.
             for (const candidate of SOLCORD_RUNTIME_THEMES) records.push(this.#auditCandidate("theme", candidate.name, "theme", candidate.fileName, candidate.sourceSha256));
             return records;
         });
+    }
+
+    /**
+     * Runs once in the main process before Discord opens a window. The renderer
+     * checks each theme against the current reviewed content when it loads it and
+     * turns off any theme that differs, so an unedited theme from an earlier
+     * release has to be carried forward before that check, not on the first audit.
+     */
+    carryShippedThemesForward(): void {
+        for (const candidate of SOLCORD_RUNTIME_THEMES) this.#carryShippedThemeForward(candidate);
+    }
+
+    /**
+     * A theme file that is byte-for-byte a previously shipped Solcord version was
+     * never edited, so an update carries it to the current reviewed content instead
+     * of disabling it as a mismatch. Any other file is left exactly as it is.
+     */
+    #carryShippedThemeForward(theme: ThemeCandidate): void {
+        try {
+            const fileName = safeFileName(theme.fileName, "theme");
+            const targetRoot = this.#targetRoot("theme");
+            if (!this.#ensureSafeDirectory(targetRoot, false)) return;
+            const target = path.join(targetRoot, fileName);
+            if (!fs.existsSync(target)) return;
+            const current = this.#digestManagedFile(target, targetRoot);
+            if (current === theme.sourceSha256 || !this.#isLegacySolcordTheme(fileName, current)) return;
+            if (digest(theme.content) !== theme.sourceSha256) return;
+            const temporary = path.join(targetRoot, `.${fileName}.${crypto.randomUUID()}.tmp`);
+            try {
+                fs.writeFileSync(temporary, theme.content, {encoding: "utf8", flag: "wx", mode: 0o600});
+                fs.renameSync(temporary, target);
+            }
+            finally {
+                if (fs.existsSync(temporary)) fs.rmSync(temporary, {force: true});
+            }
+        }
+        catch {/* The audit that follows reports the file as it is. */}
     }
 
     #normalizeRequest(value: unknown): {selectedAddons: string[]; selectedTheme: string;} {
@@ -580,11 +619,20 @@ export class SolcordSetupTransactions {
                 const source = path.join(stage, safeFileName(file.fileName, file.kind));
                 if (fs.existsSync(source)) owned = this.#sameFileIdentity(this.#fileIdentity(source, stage), targetIdentity);
             }
-            if (!owned || this.#digestManagedFile(target, targetRoot) !== file.sha256) return "preserved";
+            const current = this.#digestManagedFile(target, targetRoot);
+            // A theme this setup installed from an earlier release and an update then
+            // carried forward is still exactly Solcord's shipped content, not an edit.
+            if (!owned && file.kind === "theme" && this.#carriedForwardFrom(file, current)) owned = true;
+            if (!owned || (current !== file.sha256 && !this.#carriedForwardFrom(file, current))) return "preserved";
             fs.unlinkSync(target);
             return "removed";
         }
         catch {return this.#managedFileExists(file) ? "preserved" : "absent";}
+    }
+
+    #carriedForwardFrom(file: TransactionFile, currentSha256: string): boolean {
+        if (file.kind !== "theme" || !this.#isLegacySolcordTheme(file.fileName, file.sha256)) return false;
+        return SOLCORD_RUNTIME_THEMES.some(theme => theme.fileName === file.fileName && theme.sourceSha256 === currentSha256);
     }
 
     #receiptPath(transactionId: string, file: TransactionFile): string {
