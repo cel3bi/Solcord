@@ -24,7 +24,7 @@ import {runReversiblePatchCanary, runStructuralProbes, type StructuralProbeResul
 import {inspectLink, interceptLinkActivation, LinkReviewLifecycle, type LinkInspection} from "./link-lens";
 import {BoundedPerformanceSampler, type PerformanceSample} from "./performance";
 import {evaluateCrashGuard, type CrashGuardDocument} from "./crash-guard";
-import {channelIsInTimelineScope, describeTimelineConversation, MessageTimelineJournal, normalizeDiscordTimelineDispatch, normalizeTimelineAccountId, resolveTimelineEventIdentity, timelineAuthorPolicyAllows, TimelineAccountGuard, timelineEventAccountMatches, type DiscordTimelineDispatchType, type TimelineAccountIdentity, type TimelineConversation, type TimelineEvent, type TimelineHistoryPage, type TimelineHistoryQuery, type TimelineMessageState} from "./message-timeline";
+import {channelIsInTimelineScope, describeTimelineConversation, MessageTimelineJournal, normalizeDiscordTimelineDispatch, normalizeTimelineAccountId, resolveTimelineEventIdentity, timelineAuthorPolicyAllows, timelineChannelScope, TimelineAccountGuard, timelineEventAccountMatches, type DiscordTimelineDispatchType, type TimelineAccountIdentity, type TimelineConversation, type TimelineEvent, type TimelineHistoryPage, type TimelineHistoryQuery, type TimelineMessageState} from "./message-timeline";
 import {planLargeMessage} from "./message-splitter";
 import {configureReviewedExecutionOwnership, integrityBlocksExecution, integrityFailureReason, integrityRecordIsAccepted, integrityRequiresQuarantine, normalizeIntegrityAudit, reviewBlocksEnable, summarizeIntegrity, unavailableIntegrityRecords, type AddonIntegrityKind, type AddonIntegrityRecord, type AddonIntegritySummary, type ReviewedExecutionOwnership} from "./integrity";
 import {SOLCORD_CATALOG_INDEX, SOLCORD_RUNTIME_ADDONS, SOLCORD_RUNTIME_DEPENDENCIES, SOLCORD_RUNTIME_THEMES} from "@common/solcord/addon-trust.generated";
@@ -4924,6 +4924,8 @@ class SolcordRuntimeStore extends Store {
             unsubscribe?(type: string, callback: (payload: Record<string, unknown>) => void): void;
             register?(callback: (payload: Record<string, unknown>) => void): string;
             unregister?(token: string): void;
+            addInterceptor?(callback: (payload: Record<string, unknown>) => boolean): void;
+            _interceptors?: unknown;
             dispatch(payload: unknown): void;
         };
         type Channel = {id?: string; type?: number; guild_id?: string; nsfw?: boolean; isNSFW?(): boolean;};
@@ -4990,7 +4992,7 @@ class SolcordRuntimeStore extends Store {
         let bufferedBytes = 0;
         let flushPromise: Promise<boolean> | undefined;
         let replayBuffered = () => {};
-        const buffered: Array<{event: ReturnType<typeof normalizeDiscordTimelineDispatch>[number]; at: number;}> = [];
+        const buffered: Array<{event: ReturnType<typeof normalizeDiscordTimelineDispatch>[number]; at: number; before?: Message;}> = [];
         let seedSelectedChannel = () => {};
         let previousHealthKey = "";
 
@@ -5180,11 +5182,13 @@ class SolcordRuntimeStore extends Store {
             updateHealth();
             void flush();
         };
-        const createFromLoadedMessage = (message: Message | undefined, channelId: string): TimelineEvent | undefined => {
+        const createFromLoadedMessage = (message: Message | undefined, channelId: string, allowChangeScope = false): TimelineEvent | undefined => {
             if (!message) return;
             const normalized = normalizeDiscordTimelineDispatch("MESSAGE_CREATE", {message, channelId}, accountId)[0];
             if (normalized?.authorId) normalized.authorIsBot = message.author?.bot === true;
-            if (!normalized || !scopedChannel(normalized.channelId) || !observedEventAllowed(normalized)) return;
+            if (!normalized) return;
+            const channelScope = timelineChannelScope(channelStore.getChannel!(normalized.channelId), policy);
+            if (!(channelScope === "full" || (allowChangeScope && channelScope === "changes")) || !observedEventAllowed(normalized)) return;
             return {
                 ...normalized,
                 eventId: eventId("create"),
@@ -5192,15 +5196,40 @@ class SolcordRuntimeStore extends Store {
                 ...(policy.content === "text-only" ? {attachments: []} : {})
             };
         };
-        const prepareObservedEvent = (raw: ReturnType<typeof normalizeDiscordTimelineDispatch>[number], at = Date.now()): TimelineEvent[] => {
-            const loaded = messageStore?.getMessage?.(raw.channelId, raw.messageId);
+        // Discord drops a deleted message and replaces an edited one before
+        // subscribers run, so the copy it had loaded is remembered just before
+        // (Discord's dispatcher interceptor) and released after that dispatch.
+        const loadedBeforeChange = new Map<string, Message>();
+        let loadedBeforeChangeRelease = false;
+        const rememberLoadedBeforeChange = (payload: Record<string, unknown>): boolean => {
+            try {
+                const type = payload?.type;
+                if (type !== "MESSAGE_DELETE" && type !== "MESSAGE_UPDATE" && type !== "MESSAGE_DELETE_BULK") return false;
+                if (typeof messageStore?.getMessage !== "function") return false;
+                for (const event of normalizeDiscordTimelineDispatch(type, payload)) {
+                    const loaded = messageStore.getMessage(event.channelId, event.messageId);
+                    if (loaded) loadedBeforeChange.set(event.messageId, loaded);
+                }
+                if (loadedBeforeChange.size && !loadedBeforeChangeRelease) {
+                    loadedBeforeChangeRelease = true;
+                    queueMicrotask(() => {loadedBeforeChange.clear(); loadedBeforeChangeRelease = false;});
+                }
+            }
+            catch {/* Never disturb Discord's own dispatch. */}
+            return false;
+        };
+        const prepareObservedEvent = (raw: ReturnType<typeof normalizeDiscordTimelineDispatch>[number], at = Date.now(), before: Message | undefined = loadedBeforeChange.get(raw.messageId)): TimelineEvent[] => {
+            const channelScope = timelineChannelScope(channelStore.getChannel!(raw.channelId), policy);
+            // Outside DMs and added channels only deletions and edits are kept.
+            if (!channelScope || (channelScope === "changes" && raw.kind === "create")) return [];
+            const loaded = before ?? messageStore?.getMessage?.(raw.channelId, raw.messageId);
             const cached = loaded ? normalizeDiscordTimelineDispatch("MESSAGE_CREATE", {message: loaded, channelId: raw.channelId}, accountId)[0] : undefined;
             if (cached?.authorId) cached.authorIsBot = loaded?.author?.bot === true;
             const known = this.#timeline.identity(raw.messageId) ?? cached;
             // A partial update never creates a new identity or bypasses a rejected seed.
             const event = resolveTimelineEventIdentity(raw, known);
             if (!event) return [];
-            if (!scopedChannel(event.channelId) || !observedEventAllowed(event)) return [];
+            if (!observedEventAllowed(event)) return [];
             const normalized: TimelineEvent = {
                 ...event,
                 eventId: eventId(event.kind),
@@ -5208,7 +5237,14 @@ class SolcordRuntimeStore extends Store {
                 ...(policy.content === "text-only" ? {attachments: []} : {})
             };
             if (event.kind === "create" || this.#timeline.has(event.messageId)) return [normalized];
-            const seed = createFromLoadedMessage(messageStore?.getMessage?.(event.channelId, event.messageId), event.channelId);
+            const seed = createFromLoadedMessage(loaded, event.channelId, channelScope === "changes");
+            if (channelScope === "changes") {
+                // A server message is kept only for a real change: a deletion, or
+                // an edit whose text differs from the copy Discord had loaded.
+                if (!seed) return [];
+                if (event.kind === "edit" && (event.content === undefined || event.content === seed.content)) return [];
+                return [seed, normalized];
+            }
             if (seed) return [seed, normalized];
             if (event.kind === "edit" && event.content !== undefined && known?.authorId) return [{...normalized, eventId: eventId("create"), kind: "create"}];
             return [normalized];
@@ -5218,7 +5254,7 @@ class SolcordRuntimeStore extends Store {
             if (!accountReady) {
                 const bytes = timelineSerializedBytes(normalized);
                 if (accountId === currentAccountId() && accountId && buffered.length + normalized.length <= 500 && bufferedBytes + bytes <= 4 * 1024 * 1024) {
-                    buffered.push(...normalized.map(event => ({event, at: Date.now()})));
+                    buffered.push(...normalized.map(event => ({event, at: Date.now(), before: loadedBeforeChange.get(event.messageId)})));
                     bufferedBytes += bytes;
                 }
                 else if (normalized.length && accountId) {
@@ -5232,7 +5268,7 @@ class SolcordRuntimeStore extends Store {
             if (events.length) persistMany(events);
         };
         replayBuffered = () => {
-            const events = buffered.splice(0).flatMap(({event, at}) => prepareObservedEvent(event, at));
+            const events = buffered.splice(0).flatMap(({event, at, before}) => prepareObservedEvent(event, at, before));
             bufferedBytes = 0;
             if (events.length) persistMany(events);
         };
@@ -5275,6 +5311,17 @@ class SolcordRuntimeStore extends Store {
                 callbackByType.get(type)?.(payload);
             });
             scope.own(() => dispatcher.unregister?.(token), "listener");
+        }
+        const interceptors = dispatcher._interceptors;
+        if (typeof dispatcher.addInterceptor === "function" && Array.isArray(interceptors)) {
+            dispatcher.addInterceptor(rememberLoadedBeforeChange);
+            if (interceptors.includes(rememberLoadedBeforeChange)) {
+                scope.own(() => {
+                    const index = interceptors.indexOf(rememberLoadedBeforeChange);
+                    if (index >= 0) interceptors.splice(index, 1);
+                    loadedBeforeChange.clear();
+                }, "listener");
+            }
         }
         if (typeof selectedChannelStore?.addChangeListener === "function" && typeof selectedChannelStore.removeChangeListener === "function") {
             selectedChannelStore.addChangeListener(seedSelectedChannel);

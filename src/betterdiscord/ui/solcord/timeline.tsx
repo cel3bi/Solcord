@@ -54,7 +54,9 @@ function bytesLabel(bytes: number): string {
 
 function scopeLabel(policy: SolcordTimelinePolicy): string {
     const servers = policy.scope === "selected-channels" ? policy.serverChannelIds.length : 0;
-    return `direct messages and group DMs${servers ? ` plus ${servers} server channel${servers === 1 ? "" : "s"} you added` : ""}`;
+    const added = servers ? `${servers} server channel${servers === 1 ? "" : "s"} you added` : "";
+    if (!policy.serverChanges) return `direct messages and group DMs${added ? ` plus ${added}` : ""}`;
+    return `direct messages and group DMs${added ? `, ${added},` : ""} and deleted or edited messages in every server`;
 }
 
 type StorageState = "off" | "starting" | "encrypted" | "session-choice" | "memory-fallback" | "attention";
@@ -215,7 +217,7 @@ export default function MessageTimelinePanel() {
                 </div>
                 <SolcordSwitch label="Save deleted and edited messages" checked={policy.enabled} onChange={value => update({enabled: value})} />
             </div>
-            <p>When this is on, Solcord keeps a private copy of messages it sees in the conversations you choose. If someone later deletes or edits one, you can still read it here. It cannot recover messages deleted before Solcord saw them, and it never reads hidden channels or fetches old history.</p>
+            <p>When someone deletes or edits a message, you can still read it here. Solcord keeps a private copy of your DMs and group DMs, and of a server message at the moment it is deleted or edited. It works only from what Discord already loaded on this computer: it cannot recover messages deleted before they loaded, and it never reads hidden channels or fetches old history.</p>
             <dl className="solcord-facts solcord-history-facts">
                 <div><dt>Stored</dt><dd>{STORAGE_COPY[state]}</dd></div>
                 <div><dt>Kept for</dt><dd>{policy.retention === "session" ? RETENTION_LABELS.session : policy.retention === "manual" ? "Until you erase it" : `${RETENTION_LABELS[policy.retention]} after Solcord first sees each message`}. At most {count(TIMELINE_MAX_STORED_EVENTS)} saved events per account; the oldest are removed first.</dd></div>
@@ -266,7 +268,8 @@ export default function MessageTimelinePanel() {
                 </select></label>
             </div>
             <div className="solcord-history-scope">
-                <p><strong>Server channels.</strong> Direct messages and group DMs are always included. Server channels are saved only if you add them one at a time. {policy.serverChannelIds.length ? `${policy.serverChannelIds.length} added.` : "None added."}</p>
+                <label className="solcord-setting-row"><span><strong>Deleted and edited messages in every server</strong><small>When someone deletes or edits a server message that Discord loaded, Solcord keeps that one message. Other server messages are not saved.</small></span><SolcordSwitch label="Save deleted and edited messages in every server" checked={policy.serverChanges} onChange={value => update({serverChanges: value})} /></label>
+                <p><strong>Whole server channels.</strong> Direct messages and group DMs are always saved in full. Add a server channel to save every message in it, not only the deleted and edited ones. {policy.serverChannelIds.length ? `${policy.serverChannelIds.length} added.` : "None added."}</p>
                 <div className="solcord-history-actions">
                     <ActionButton disabled={!currentChannel.eligible} onClick={toggleCurrentChannel}>{currentChannel.included ? "Remove the open server channel" : "Add the open server channel"}</ActionButton>
                     {policy.serverChannelIds.length > 0 && <ActionButton onClick={async () => {if (await update({scope: "dm-only", serverChannelIds: []})) setStatusMessage("All server channels were removed. Only direct messages and group DMs are saved now.");}}>Remove all server channels</ActionButton>}

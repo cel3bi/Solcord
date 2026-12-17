@@ -29,7 +29,7 @@ import type {
 } from "./contracts";
 
 
-export const SOLCORD_SCHEMA_VERSION = 10;
+export const SOLCORD_SCHEMA_VERSION = 11;
 export const SOLCORD_CONSENT_VERSION = 3;
 export const SOLCORD_ONBOARDING_VERSION = 5;
 const MAX_SNAPSHOTS = 20;
@@ -102,7 +102,7 @@ export const MODULE_DEFAULTS: Record<SolcordModuleId, SolcordModuleSettings> = {
     "settings-time-machine": {enabled: true, values: {}},
     "accessibility-toolkit": {enabled: false, values: {reducedMotion: true, roleContrast: true, readingRuler: false, readingWidth: 0}},
     "friend-watch": {enabled: false, values: {retentionDays: 30, digest: "daily"}},
-    "message-timeline": {enabled: false, values: {scope: "dm-only", retention: "7-days", content: "text-only"}}
+    "message-timeline": {enabled: true, values: {scope: "dm-only", retention: "7-days", content: "text-only"}}
 };
 
 function clone<T>(value: T): T {
@@ -131,9 +131,10 @@ function stringChoice<T extends string | number>(value: unknown, choices: readon
 
 export function defaultTimelinePolicy(): SolcordTimelinePolicy {
     return {
-        enabled: false,
+        enabled: true,
         scope: "dm-only",
         serverChannelIds: [],
+        serverChanges: true,
         retention: "7-days",
         content: "text-only",
         textBudgetBytes: 262_144_000,
@@ -170,6 +171,16 @@ export function deferOnboardingState(current: SolcordOnboardingState, completedA
     };
 }
 
+function timelinePolicyIsUntouchedBefore11(value: unknown): boolean {
+    if (!isRecord(value)) return true;
+    const absentOr = (key: string, expected: unknown) => value[key] === undefined || value[key] === expected;
+    return value.enabled !== true
+        && absentOr("scope", "dm-only")
+        && (value.serverChannelIds === undefined || (Array.isArray(value.serverChannelIds) && value.serverChannelIds.length === 0))
+        && absentOr("retention", "7-days")
+        && absentOr("content", "text-only");
+}
+
 function normalizeTimelinePolicy(value: unknown): SolcordTimelinePolicy {
     const record = isRecord(value) ? value : {};
     const filters = isRecord(record.filters) ? record.filters : {};
@@ -178,9 +189,10 @@ function normalizeTimelinePolicy(value: unknown): SolcordTimelinePolicy {
         ? [...new Set(record.serverChannelIds.filter((id): id is string => typeof id === "string" && /^\d{1,32}$/.test(id)))].slice(0, 500)
         : [];
     return {
-        enabled: record.enabled === true,
+        enabled: typeof record.enabled === "boolean" ? record.enabled : true,
         scope: stringChoice(record.scope, ["dm-only", "selected-channels"] as const, "dm-only"),
         serverChannelIds: ids,
+        serverChanges: typeof record.serverChanges === "boolean" ? record.serverChanges : true,
         retention: stringChoice(record.retention, ["session", "24-hours", "7-days", "30-days", "90-days", "manual"] as const, "7-days"),
         content: stringChoice(record.content, ["text-only", "text-and-metadata", "encrypted-media"] as const, "text-only"),
         textBudgetBytes: 262_144_000,
@@ -482,7 +494,7 @@ export function normalizeSolcordDocument(raw: unknown): SolcordSettingsDocument 
             at: Date.now(),
             fromSchema: rawSchemaVersion,
             toSchema: SOLCORD_SCHEMA_VERSION,
-            detail: "Added bounded Composer Toolkit preferences for reply modifiers and guarded split behavior."
+            detail: "Message History is on by default and also keeps server messages that are deleted or edited."
         });
         migrationProvenance.splice(0, Math.max(0, migrationProvenance.length - MAX_MIGRATION_ENTRIES));
     }
@@ -512,13 +524,20 @@ export function normalizeSolcordDocument(raw: unknown): SolcordSettingsDocument 
     }
     reconcileModulePreferenceBindings(modules, productPreferences, rawSchemaVersion < 5 ? "preferences" : "modules");
 
+    const timelinePolicy = normalizeTimelinePolicy(record.timelinePolicy);
+    // Schema 11 turns Message History on by default. A policy that still holds the
+    // earlier untouched defaults moves to on once; a customized policy is kept.
+    if (hasPersistedState && rawSchemaVersion < 11 && timelinePolicyIsUntouchedBefore11(record.timelinePolicy)) timelinePolicy.enabled = true;
+    // The policy decides whether Message History runs; the module flag follows it.
+    modules["message-timeline"].enabled = timelinePolicy.enabled;
+
     return {
-        schemaVersion: 10,
+        schemaVersion: 11,
         consentVersion: SOLCORD_CONSENT_VERSION,
         onboarding: normalizeOnboarding(record.onboarding),
         selectedTheme: stringChoice(record.selectedTheme, SOLCORD_THEMES.map(theme => theme.id), "solcord-default"),
         curatedAddons,
-        timelinePolicy: normalizeTimelinePolicy(record.timelinePolicy),
+        timelinePolicy,
         productPreferences,
         powerLab: rawSchemaVersion < 4 ? defaultPowerLab() : normalizePowerLab(record.powerLab),
         migrationProvenance,
@@ -1032,6 +1051,8 @@ class SolcordStore extends Store {
             if (captureSnapshot) this.#capture(`Before applying ${profile.name}`);
             this.#document.modules = clone(profile.modules);
             this.#document.modules["plugin-doctor"].enabled = true;
+            // Profiles never carry Message History; its own policy decides.
+            this.#document.modules["message-timeline"].enabled = this.#document.timelinePolicy.enabled;
             applyModulePreferenceBindings(this.#document);
             this.#appendLedger("profile", `Applied ${profile.name}.`);
         });

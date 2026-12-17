@@ -59,6 +59,8 @@ export interface SolcordTimelinePolicy {
     enabled: boolean;
     scope: "dm-only" | "selected-channels";
     serverChannelIds: string[];
+    /** Keep a server message only when it is deleted or edited, from the copy Discord already loaded. */
+    serverChanges: boolean;
     retention: "session" | "24-hours" | "7-days" | "30-days" | "90-days" | "manual";
     content: "text-only" | "text-and-metadata" | "encrypted-media";
     textBudgetBytes: 262_144_000;
@@ -154,7 +156,7 @@ export interface SolcordUpdateEntry {
 }
 
 export interface SolcordSettingsDocument {
-    schemaVersion: 10;
+    schemaVersion: 11;
     consentVersion: 3;
     onboarding: SolcordOnboardingState;
     selectedTheme: SolcordThemeId;

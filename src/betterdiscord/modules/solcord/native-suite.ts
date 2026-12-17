@@ -576,9 +576,15 @@ export class SolcordNativeSuiteController {
     #releaseFocusObserver?: () => void;
     #glanceTooltip?: HTMLElement;
     #peopleSyncQueued = false;
+    /** Rows waiting for the next people pass; undefined while a full pass is queued. */
+    #peopleSyncRoots?: Set<ParentNode>;
     readonly #presenceBadges = new Set<HTMLElement>();
+    /** The participant each drawn voice badge belongs to. */
+    readonly #presenceBadgeUsers = new WeakMap<HTMLElement, string>();
     #callBadge?: HTMLElement;
     #presenceSignature = "";
+    /** Participants and preferences behind the drawn badges; speakers are tracked apart. */
+    #presenceRosterSignature = "";
     /** Server tooltips cost a walk over every channel and role; reuse them for a minute. */
     readonly #guildLabelCache = new Map<string, {label: string; at: number;}>();
     #statusNotificationQueued = false;
@@ -1460,6 +1466,7 @@ this.#scope.listen(document, "input", event => {
                 this.#presenceBadges.delete(badge);
             });
             this.#presenceSignature = "";
+            this.#presenceRosterSignature = "";
         };
         if (!connected || !this.#providerReadiness.get("VoiceActivity")) return removeUnused();
         const summary = this.#call?.summary();
@@ -1474,10 +1481,38 @@ this.#scope.listen(document, "input", event => {
         const speakers = new Set(summary.speakerIds);
         const preferences = this.#adapter.voiceActivityPreferences ?? {memberList: true, dmList: true, peopleList: true, highlightCurrentChannel: true, statusIcons: true, currentUser: true};
         // Unchanged participants, speakers and preferences on an unchanged page: the badges are already right.
-        const signature = JSON.stringify([summary.participantIds, summary.speakerIds ?? [], preferences, this.#adapter.voiceActivityCurrentUserId ?? ""]);
+        const roster = JSON.stringify([summary.participantIds, preferences, this.#adapter.voiceActivityCurrentUserId ?? ""]);
+        const signature = `${roster}${JSON.stringify(summary.speakerIds ?? [])}`;
         // Same call, some rows changed: only those rows need a look.
         const incremental = signature === this.#presenceSignature && changedRoots !== undefined;
         if (signature === this.#presenceSignature && !incremental) return;
+        const paint = (badge: HTMLElement, speaking: boolean): void => {
+            const presence = speaking && preferences.statusIcons ? "speaking" : "connected";
+            const label = speaking && preferences.statusIcons ? "Speaking" : "In voice";
+            const ariaLabel = speaking && preferences.statusIcons ? "Speaking in the current call" : "Connected to the current call";
+            if (badge.dataset.solcordVoicePresence !== presence) badge.dataset.solcordVoicePresence = presence;
+            const currentCall = String(preferences.highlightCurrentChannel);
+            if (badge.dataset.currentCall !== currentCall) badge.dataset.currentCall = currentCall;
+            if (badge.className !== "solcord-voice-presence") badge.className = "solcord-voice-presence";
+            if (badge.textContent !== label) badge.textContent = label;
+            if (badge.getAttribute("aria-label") !== ariaLabel) badge.setAttribute("aria-label", ariaLabel);
+        };
+        if (!incremental && changedRoots === undefined && roster === this.#presenceRosterSignature) {
+            // Only who is speaking changed: the same rows keep their badges, so
+            // repaint those badges instead of searching the whole page again.
+            for (const [host, badge] of existing) {
+                const userId = this.#presenceBadgeUsers.get(badge);
+                if (userId && participants.has(userId)) {
+                    paint(badge, speakers.has(userId));
+                    continue;
+                }
+                badge.remove();
+                this.#presenceBadges.delete(badge);
+                existing.delete(host);
+            }
+            this.#presenceSignature = signature;
+            return;
+        }
         const HOSTS = "[data-user-id], [data-list-item-id*='members-'], [data-list-item-id*='voice'], [data-list-item-id*='private-channels'], [data-list-item-id*='people']";
         const renderedHosts = new Set<HTMLElement>();
         const insideRendered = (host: HTMLElement): boolean => {
@@ -1504,18 +1539,10 @@ this.#scope.listen(document, "input", event => {
             if ((isMember && !preferences.memberList) || (isDm && !preferences.dmList) || (isPeople && !preferences.peopleList)) continue;
             if (userId === this.#adapter.voiceActivityCurrentUserId && !preferences.currentUser) continue;
             renderedHosts.add(host);
-            const speaking = speakers.has(userId);
-            const presence = speaking && preferences.statusIcons ? "speaking" : "connected";
-            const label = speaking && preferences.statusIcons ? "Speaking" : "In voice";
-            const ariaLabel = speaking && preferences.statusIcons ? "Speaking in the current call" : "Connected to the current call";
             const badge = existing.get(host) ?? document.createElement("span");
             existing.delete(host);
-            if (badge.dataset.solcordVoicePresence !== presence) badge.dataset.solcordVoicePresence = presence;
-            const currentCall = String(preferences.highlightCurrentChannel);
-            if (badge.dataset.currentCall !== currentCall) badge.dataset.currentCall = currentCall;
-            if (badge.className !== "solcord-voice-presence") badge.className = "solcord-voice-presence";
-            if (badge.textContent !== label) badge.textContent = label;
-            if (badge.getAttribute("aria-label") !== ariaLabel) badge.setAttribute("aria-label", ariaLabel);
+            paint(badge, speakers.has(userId));
+            this.#presenceBadgeUsers.set(badge, userId);
             if (!badge.isConnected) host.append(badge);
             this.#presenceBadges.add(badge);
         }
@@ -1531,6 +1558,7 @@ this.#scope.listen(document, "input", event => {
         }
         removeUnused();
         this.#presenceSignature = signature;
+        this.#presenceRosterSignature = roster;
     }
 
     #startAudioConsole(): void {
@@ -1724,7 +1752,7 @@ this.#scope.listen(document, "input", event => {
             if (providers.includes("PinDMs")) this.#scope.style("solcord-pinned-dm", "[data-solcord-pinned-dm='true']{position:relative}[data-solcord-pinned-dm='true']::after{content:'Pinned';position:absolute;inset-inline-end:8px;top:4px;padding:1px 5px;border:1px solid color-mix(in srgb,var(--solcord-accent,var(--brand-500)) 55%,transparent);border-radius:3px;color:var(--text-muted);font-size:9px;font-weight:700;letter-spacing:.04em;pointer-events:none}[data-solcord-pinned-dm='true'][data-solcord-pin-icon='false']::after{display:none}[data-solcord-pinned-unread]::before{content:attr(data-solcord-pinned-unread);position:absolute;inset-inline-end:4px;bottom:4px;min-width:15px;padding:1px 4px;border-radius:8px;background:var(--status-danger);color:white;font-size:9px;font-weight:700;text-align:center;pointer-events:none}[data-solcord-pinned-dm='true'][data-solcord-pinned-category-label]::after{content:'Pinned · ' attr(data-solcord-pinned-category-label)}");
             // Only the server rail and the DM list carry pins, hidden servers and aliases;
             // message rows (also list items) change constantly and never matter here.
-            this.#registerDomSync(() => this.#schedulePeopleDom(), SOLCORD_PEOPLE_LISTS);
+            this.#registerDomSync(roots => this.#schedulePeopleDom(roots), SOLCORD_PEOPLE_LISTS);
             this.#scope.own(() => this.#restorePeopleDom(), "element");
             this.#applyPeopleDom();
         }
@@ -1773,24 +1801,29 @@ this.#scope.listen(document, "input", event => {
     }
 
     #restorePeopleDom(): void {
-        for (const [element, original] of this.#peopleDomOriginals) {
-            element.style.display = original.display;
-            element.style.order = original.order;
-            if (original.ariaLabel === null) element.removeAttribute("aria-label");
-            else element.setAttribute("aria-label", original.ariaLabel);
-            if (original.title === null) element.removeAttribute("title");
-            else element.setAttribute("title", original.title);
-            delete element.dataset.solcordPinnedDm;
-            delete element.dataset.solcordPinIcon;
-            delete element.dataset.solcordPinnedUnread;
-            delete element.dataset.solcordPinnedTotal;
-            delete element.dataset.solcordPinnedCategory;
-            delete element.dataset.solcordPinnedCategoryLabel;
-            delete element.dataset.solcordPinnedCategoryFirst;
-            delete element.dataset.solcordHiddenGuild;
-            delete element.dataset.solcordGuildAlias;
-        }
+        for (const element of this.#peopleDomOriginals.keys()) this.#restorePeopleElement(element);
         this.#peopleDomOriginals.clear();
+    }
+
+    #restorePeopleElement(element: HTMLElement): void {
+        const original = this.#peopleDomOriginals.get(element);
+        if (!original) return;
+        this.#peopleDomOriginals.delete(element);
+        element.style.display = original.display;
+        element.style.order = original.order;
+        if (original.ariaLabel === null) element.removeAttribute("aria-label");
+        else element.setAttribute("aria-label", original.ariaLabel);
+        if (original.title === null) element.removeAttribute("title");
+        else element.setAttribute("title", original.title);
+        delete element.dataset.solcordPinnedDm;
+        delete element.dataset.solcordPinIcon;
+        delete element.dataset.solcordPinnedUnread;
+        delete element.dataset.solcordPinnedTotal;
+        delete element.dataset.solcordPinnedCategory;
+        delete element.dataset.solcordPinnedCategoryLabel;
+        delete element.dataset.solcordPinnedCategoryFirst;
+        delete element.dataset.solcordHiddenGuild;
+        delete element.dataset.solcordGuildAlias;
     }
 
     /** Pinned DMs in display order: by category, and by latest message when chosen. */
@@ -1807,7 +1840,12 @@ this.#scope.listen(document, "input", event => {
         return recent.sort((left, right) => (categoryRank.get(categoryFor(left)) ?? 99) - (categoryRank.get(categoryFor(right)) ?? 99));
     }
 
-    #applyPeopleDom(): void {
+    /**
+     * Labels pinned DMs and hidden, renamed or described servers. With `roots`
+     * (rows Discord just redrew) only links inside those rows are rechecked;
+     * a state change passes no roots and rechecks every link.
+     */
+    #applyPeopleDom(roots?: readonly ParentNode[]): void {
         if (!this.#people) return;
         const state = this.#people.snapshot();
         const providers = this.#enabled.get("people-and-spaces") ?? [];
@@ -1820,15 +1858,38 @@ this.#scope.listen(document, "input", event => {
         const hideServersNow = hidden.size > 0 && (!peoplePreferences.serverHiderStreamOnly || this.#adapter.streamerModeActive?.() === true);
         const aliases = providers.includes("EditServers") && Object.keys(state.guildAliases).length > 0;
         const serverDetails = providers.includes("ServerDetails") && typeof this.#adapter.guildDetails === "function";
-        this.#restorePeopleDom();
-        // Nothing pinned, hidden, renamed or described: the restore above is the whole pass.
-        if (!pinned.size && !hideServersNow && !aliases && !serverDetails) return;
+        let links: Iterable<HTMLAnchorElement>;
+        if (roots) {
+            // Rows Discord removed take their remembered originals with them.
+            for (const element of this.#peopleDomOriginals.keys()) if (!element.isConnected) this.#peopleDomOriginals.delete(element);
+            // Nothing pinned, hidden, renamed or described: the last full pass left nothing to redo.
+            if (!pinned.size && !hideServersNow && !aliases && !serverDetails) return;
+            const found = new Set<HTMLAnchorElement>();
+            for (const root of roots) {
+                if (!(root instanceof Element) || !root.isConnected) continue;
+                if (root.matches(SOLCORD_PEOPLE_LINKS)) found.add(root as HTMLAnchorElement);
+                for (const link of root.querySelectorAll<HTMLAnchorElement>(SOLCORD_PEOPLE_LINKS)) found.add(link);
+            }
+            if (!found.size) return;
+            links = found;
+        }
+        else {
+            this.#restorePeopleDom();
+            // Nothing pinned, hidden, renamed or described: the restore above is the whole pass.
+            if (!pinned.size && !hideServersNow && !aliases && !serverDetails) return;
+            links = document.querySelectorAll<HTMLAnchorElement>(SOLCORD_PEOPLE_LINKS);
+        }
         const now = Date.now();
-        for (const link of document.querySelectorAll<HTMLAnchorElement>(SOLCORD_PEOPLE_LINKS)) {
+        for (const link of links) {
             const match = link.getAttribute("href")?.match(/^\/channels\/(@me|\d{1,32})(?:\/(\d{1,32}))?\/?$/);
             if (!match) continue;
             const [, scopeId, channelId] = match;
             const container = link.closest<HTMLElement>("[data-list-item-id^='guildsnav___'], li, [class*='listItem'], [class*='channel_']") ?? link;
+            if (roots) {
+                // A redrawn row starts from Discord's own values, like a full pass.
+                this.#restorePeopleElement(container);
+                this.#restorePeopleElement(link);
+            }
             const nativeDmRow = link.closest("[data-list-id^='private-channels'], [data-list-item-id^='private-channels']");
             if (scopeId === "@me" && nativeDmRow && channelId && pinned.has(channelId)) {
                 this.#rememberPeopleDom(container);
@@ -1887,12 +1948,19 @@ this.#scope.listen(document, "input", event => {
         }
     }
 
-    #schedulePeopleDom(): void {
-        if (this.#peopleSyncQueued || this.#disposed) return;
+    /** Without roots the next pass rechecks every link; with roots, only those rows. */
+    #schedulePeopleDom(roots?: readonly ParentNode[]): void {
+        if (this.#disposed) return;
+        if (!roots) this.#peopleSyncRoots = undefined;
+        else if (this.#peopleSyncRoots) for (const root of roots) this.#peopleSyncRoots.add(root);
+        else if (!this.#peopleSyncQueued) this.#peopleSyncRoots = new Set(roots);
+        if (this.#peopleSyncQueued) return;
         this.#peopleSyncQueued = true;
         queueMicrotask(() => {
+            const pendingRoots = this.#peopleSyncRoots;
+            this.#peopleSyncRoots = undefined;
             this.#peopleSyncQueued = false;
-            if (!this.#disposed) this.#applyPeopleDom();
+            if (!this.#disposed) this.#applyPeopleDom(pendingRoots ? [...pendingRoots] : undefined);
         });
     }
 
