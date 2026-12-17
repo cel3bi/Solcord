@@ -68,10 +68,26 @@ describe("Solcord volatile voice adapter capabilities", () => {
     test("bounds local volume and detects action ownership replacement before mutation", () => {
         const applied: Array<[string, number]> = [];
         const module = {setLocalVolume(userId: string, value: number) {applied.push([userId, value]);}};
-        const capability = resolveSolcordLocalVolumeAction(module);
+        // Without Discord's own unit conversion Solcord does not guess.
+        expect(resolveSolcordLocalVolumeAction(module).state).toBe("unavailable");
+        // A stand-in for Discord's slider conversion: the stored amplitude differs from the shown percentage.
+        // A conversion shaped like Discord's (-50 dB at 0, unity at 100, +6 dB at 200).
+        const perceptualToAmplitude = (value: number) => value === 0 ? 0 : 100 * 10 ** ((value > 100 ? (value - 100) / 100 * 6 : value - 100) / 20 * (value > 100 ? 1 : 0.5));
+        const amplitudeToPerceptual = (value: number) => {
+            if (value === 0) return 0;
+            const decibels = 20 * Math.log10(value / 100);
+            return decibels > 0 ? 100 + decibels / 6 * 100 : 100 + decibels * 2;
+        };
+        // Something with the same maths in its source but a different meaning is rejected.
+        expect(resolveSolcordLocalVolumeAction(module, {perceptualToAmplitude: (value: number) => value * 2, amplitudeToPerceptual: (value: number) => value / 2}).state).toBe("unavailable");
+        const capability = resolveSolcordLocalVolumeAction(module, {perceptualToAmplitude, amplitudeToPerceptual}, {getLocalVolume: userId => userId === USER_A ? perceptualToAmplitude(150) : 100});
         expect(capability.state).toBe("available");
         capability.value?.apply(USER_A, 175);
-        expect(applied).toEqual([[USER_A, 175]]);
+        expect(applied).toHaveLength(1);
+        expect(applied[0][1]).toBeCloseTo(perceptualToAmplitude(175), 6);
+        expect(applied[0][1]).not.toBe(175);
+        expect(capability.value?.currentPercent(USER_A)).toBe(150);
+        expect(capability.value?.currentPercent("bad")).toBeUndefined();
         expect(() => capability.value?.apply("bad", 100)).toThrow("LocalVolumeUserIdInvalid");
         expect(() => capability.value?.apply(USER_A, 201)).toThrow("LocalVolumePercentInvalid");
 

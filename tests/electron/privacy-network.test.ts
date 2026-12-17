@@ -3,6 +3,11 @@ const electron = {app: {getPath: () => {throw new Error("No user profile in this
 mock.module("electron", () => ({"default": electron, ...electron}));
 const {installNativePrivacyGuard, optionalDiscordRequestBlocked, synchronizeNativePrivacy, persistedNativePrivacy} = await import("../../src/electron/main/modules/privacy-network");
 const {defaultStrictPrivacyPreferences, applyPrivacyProfile} = await import("../../src/common/solcord/privacy");
+test("strict blocks client metrics, Discord's crash-report relay, every Sentry ingest host and native crash dumps", () => {
+    const policy = defaultStrictPrivacyPreferences();
+    for (const url of ["https://discord.com/api/v9/metrics", "https://discord.com/api/v9/metrics/v2", "https://ptb.discord.com/api/metrics/v2/", "https://discord.com/error-reporting-proxy/web", "https://canary.discord.com/error-reporting-proxy/", "https://o64374.ingest.us.sentry.io/api/402118/envelope/", "https://o64374.ingest.sentry.io/api/4505053715759104/minidump/", "https://sentry.io/api/1/store/"]) expect(optionalDiscordRequestBlocked(url, policy)).toBe(true);
+    for (const url of ["https://discord.com/api/v9/channels/123/metrics", "https://discord.com/api/v9/metrics/abc/messages", "https://discord.com/error-reporting-proxy-evil/web", "https://notsentry.io/api/1/envelope/", "https://sentry.io.evil.invalid/api/1/envelope/", "https://o1.ingest.us.sentry.io/api/1/projects/", "http://discord.com/api/v9/metrics"]) expect(optionalDiscordRequestBlocked(url, policy)).toBe(false);
+});
 test("strict blocks exact optional endpoints and preserves core Discord traffic", () => {
     const policy = defaultStrictPrivacyPreferences();
     for (const url of ["https://discord.com/api/v9/science", "https://canary.discord.com/api/v10/track", "https://123.ingest.sentry.io/api/321/envelope/"]) expect(optionalDiscordRequestBlocked(url, policy)).toBe(true);

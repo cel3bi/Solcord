@@ -13,10 +13,11 @@ import SettingsRenderer from "@ui/settings";
 import Modals from "@ui/modals";
 import DiscordModules from "@modules/discordmodules";
 import {getInternalInstance} from "@utils/react";
-import {Filters, getByKeys, getByStrings, getLazy, getLazyBySource, getModule, getStore, getWithKey} from "@webpack";
+import {Filters, getByKeys, getByStrings, getLazy, getLazyBySource, getMangled, getModule, getStore, getWithKey} from "@webpack";
 
 import type {PrivacyCapabilityRecord, PrivacyDecisionReceipt, PrivacyProfile, SolcordCuratedAddonState, SolcordMaturity, SolcordModuleHealth, SolcordModuleId, SolcordPowerExperimentId} from "./contracts";
 import {SolcordDisposalScope} from "./disposal";
+import {observeSolcordPage, solcordRecordsChangeChildren} from "./page-observer";
 import SolcordSettings, {normalizeSetupDraft, SOLCORD_THEMES, type SolcordImportPreview} from "./store";
 import PluginDoctor from "./doctor";
 import {runReversiblePatchCanary, runStructuralProbes, type StructuralProbeResult} from "./drift";
@@ -51,7 +52,7 @@ import {normalizeSolcordVoiceStateIds, resolveSolcordLocalVolumeAction, resolveS
 import {SolcordBaselineSuite, type SolcordBaselineSuiteStatus} from "./baseline-suite";
 import {describeSolcordStreamShieldResolution, normalizeSolcordStreamShieldSettings, SolcordStreamShieldDom, type SolcordStreamShieldResolution} from "./stream-shield";
 import {SOLCORD_V2_REPLACEMENT_MANIFEST, solcordV2ArchiveReceiptMatchesPreview, solcordV2QuarantineIdsForArchivedFiles} from "@common/solcord/v2-replacement-manifest";
-import {resolveSolcordPerformancePolicy} from "@common/solcord/product";
+import {resolveSolcordPerformancePolicy, solcordReducedMotionRequested} from "@common/solcord/product";
 import {planSolcordPreferenceEffects} from "@common/solcord/preference-effects";
 import {applyPrivacyProfile, boundPrivacyReceipts, createPrivacyDecisionReceipt, type SolcordPrivacyPreferences} from "@common/solcord/privacy";
 import {resolvePrivacyMethodTarget, SolcordPrivacyPolicyAdapter, type PrivacyMethodSpec} from "./privacy-policy";
@@ -572,13 +573,24 @@ class SolcordRuntimeStore extends Store {
         this.#rootScope.timeout(() => {void this.sweepTimelineRetention();}, 60_000);
         this.#rootScope.interval(() => {void this.sweepTimelineRetention();}, 30 * 60_000);
         const reducedMotionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+        const onReducedMotionChange = () => {
+            if (!this.#started || this.#recoveryMode) return;
+            this.#applyProductPresentation();
+            try {this.#synchronizeMotion();}
+            catch (error) {Logger.warn("Solcord", `Motion policy update failed closed (${errorName(error)}).`);}
+        };
+        // Discord's own Reduce Motion toggles a class on <html>; follow it like the system setting.
+        if (typeof MutationObserver === "function" && document.documentElement) {
+            let discordReduced = document.documentElement.classList.contains("reduce-motion");
+            const observer = new MutationObserver(() => {
+                const next = document.documentElement.classList.contains("reduce-motion");
+                if (next === discordReduced) return;
+                discordReduced = next;
+                onReducedMotionChange();
+            });
+            this.#rootScope.observe(observer, document.documentElement, {attributes: true, attributeFilter: ["class"]});
+        }
         if (reducedMotionQuery) {
-            const onReducedMotionChange = () => {
-                if (!this.#started || this.#recoveryMode) return;
-                this.#applyProductPresentation();
-                try {this.#synchronizeMotion();}
-                catch (error) {Logger.warn("Solcord", `Motion policy update failed closed (${errorName(error)}).`);}
-            };
             if (typeof reducedMotionQuery.addEventListener === "function" && typeof reducedMotionQuery.removeEventListener === "function") {
                 reducedMotionQuery.addEventListener("change", onReducedMotionChange);
                 this.#rootScope.own(() => reducedMotionQuery.removeEventListener("change", onReducedMotionChange), "listener");
@@ -1621,7 +1633,7 @@ class SolcordRuntimeStore extends Store {
         root.dataset.solcordMotion = appearance.motion;
         root.dataset.solcordMessageShape = appearance.messageShape;
         root.dataset.solcordPerformance = preferences.performanceProfile;
-        const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+        const reducedByOs = solcordReducedMotionRequested();
         const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs);
         root.dataset.solcordEffectiveMotion = policy.effectiveMotion;
         root.dataset.solcordAmbientMotion = String(policy.ambientEffects);
@@ -1667,7 +1679,7 @@ class SolcordRuntimeStore extends Store {
             && !this.#communityAddonEnabled(name)
             && ((name === "DiscordEffects" && motionRequested) || (curated[name]?.enabled === true && isSolcordBuiltInAddon(name, curated[name]?.mode)));
         const providers = {BetterAnimations: canRun("BetterAnimations"), DiscordEffects: canRun("DiscordEffects")};
-        const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, preferences.appearance.motion, globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
+        const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, preferences.appearance.motion, solcordReducedMotionRequested());
         this.#curatedSynchronizationError = undefined;
         this.#nativeSuite.configureMotion(preferences.nativeSuite.motion, {effectiveMotion: policy.effectiveMotion, ambientEffects: policy.ambientEffects}, providers);
         const detail = this.#nativeSuite.statuses().find(status => status.id === "motion-studio")?.detail;
@@ -1834,7 +1846,7 @@ class SolcordRuntimeStore extends Store {
         const results: Record<string, {enabled: boolean; reviewedSha256?: string; quarantineReason?: string;}> = {};
         const enabled: string[] = [];
         const quarantined: Array<{name: string; reason: string;}> = [];
-        const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+        const reducedMotion = solcordReducedMotionRequested();
         let settingsRecorded = false;
         let providerArchiveTransactionId: string | undefined;
         let providerArchiveFiles: string[] = [];
@@ -2983,7 +2995,7 @@ class SolcordRuntimeStore extends Store {
         type GuildChannelBucket = {channel?: Channel;};
         const productPreferences = SolcordSettings.snapshot().productPreferences;
         const nativePreferences = productPreferences.nativeSuite;
-        const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+        const reducedByOs = solcordReducedMotionRequested();
         const motionPolicy = resolveSolcordPerformancePolicy(productPreferences.performanceProfile, productPreferences.appearance.motion, reducedByOs);
         const voiceHealthEnabled = nativePreferences.voiceHealthEnabled;
         const lookups = planSolcordNativeSuiteLookups(nativeEnabled, voiceHealthEnabled);
@@ -3038,6 +3050,9 @@ class SolcordRuntimeStore extends Store {
         const readStateStore = lookups.notificationReview || lookups.peopleAndSpaces
             ? getStore("ReadStateStore") as {hasUnread?(channelId: string): boolean; getMentionCount?(channelId: string): number; lastMessageId?(channelId: string): string | null;} | undefined
             : undefined;
+        const activeThreadsStore = lookups.notificationReview
+            ? getStore("ActiveJoinedThreadsStore") as {getActiveJoinedThreadsForGuild?(guildId: string): Record<string, Record<string, {channel?: {id?: unknown;};}>> | undefined;} | undefined
+            : undefined;
         const notificationMuteStore = lookups.notificationReview
             ? getStore("UserGuildSettingsStore") as {isChannelMuted?(guildId: string | null | undefined, channelId: string): boolean; isGuildOrCategoryOrChannelMuted?(guildId: string, channelId: string): boolean;} | undefined
             : undefined;
@@ -3050,7 +3065,19 @@ class SolcordRuntimeStore extends Store {
         const voiceChannelCapability = resolveSolcordVoiceChannelReader(selectedChannelStore);
         const voiceStateCapability = resolveSolcordVoiceStateReader(voiceStateStore);
         const streamingCapability = resolveSolcordStreamingReaders(streamingStore);
-        const localVolumeCapability = resolveSolcordLocalVolumeAction(volumeActions);
+        // Discord's slider conversion; its export names are mangled, so it is found by its
+        // maths and then checked to behave like the slider before it is trusted.
+        type VolumeConversion = {perceptualToAmplitude?(value: number): number; amplitudeToPerceptual?(value: number): number;};
+        const volumeConversion: VolumeConversion | undefined = lookups.audioConsole
+            ? getByKeys<VolumeConversion>(["perceptualToAmplitude", "amplitudeToPerceptual"]) ?? getMangled<Required<VolumeConversion>>(Filters.bySource("Math.log10", "Math.pow(10"), {
+                    amplitudeToPerceptual: Filters.byStrings("Math.log10"),
+                    perceptualToAmplitude: Filters.byStrings("Math.pow(10")
+                }, {cacheId: "solcord-volume-conversion"})
+            : undefined;
+        const mediaEngineStore = lookups.audioConsole
+            ? getStore("MediaEngineStore") as {getLocalVolume?(userId: string): number;} | undefined
+            : undefined;
+        const localVolumeCapability = resolveSolcordLocalVolumeAction(volumeActions, volumeConversion, mediaEngineStore);
         const voiceNoteCapture = resolveSolcordVoiceNoteCapture({mediaDevices: navigator.mediaDevices, mediaRecorder: typeof MediaRecorder === "function" ? MediaRecorder : undefined});
         const voiceHealthCapability = voiceHealthEnabled
             ? resolveCachedVoiceHealthCapability([
@@ -3187,22 +3214,36 @@ class SolcordRuntimeStore extends Store {
             if (relationship === 1) return "friends";
             return "others";
         };
-        const cachedGuildChannelIds = (guildIds: readonly string[]): string[] => {
-            if (typeof guildChannelStore?.getChannels !== "function") return [];
-            const result: string[] = [];
+        // Channels are filtered while they are collected, so a reader with many servers
+        // still finds every unread channel (up to 500), including active threads.
+        const collectGuildChannelIds = (guildIds: readonly string[], accept: (channelId: string) => boolean, into: Set<string>): void => {
+            if (typeof guildChannelStore?.getChannels !== "function") return;
+            const consider = (value: unknown) => {
+                const id = normalizeTimelineAccountId(value);
+                if (id && !into.has(id) && accept(id)) into.add(id);
+            };
             for (const guildId of guildIds) {
                 const groups = guildChannelStore.getChannels(guildId);
-                if (!groups || typeof groups !== "object") continue;
-                for (const bucket of Object.values(groups)) {
-                    if (!Array.isArray(bucket)) continue;
-                    for (const entry of bucket) {
-                        const id = normalizeTimelineAccountId(entry?.channel?.id);
-                        if (id) result.push(id);
-                        if (result.length >= 500) return [...new Set(result)];
+                if (groups && typeof groups === "object") {
+                    for (const bucket of Object.values(groups)) {
+                        if (!Array.isArray(bucket)) continue;
+                        for (const entry of bucket) {
+                            consider(entry?.channel?.id);
+                            if (into.size >= 500) return;
+                        }
+                    }
+                }
+                const threads = activeThreadsStore?.getActiveJoinedThreadsForGuild?.(guildId);
+                if (threads && typeof threads === "object") {
+                    for (const parent of Object.values(threads)) {
+                        if (!parent || typeof parent !== "object") continue;
+                        for (const thread of Object.values(parent)) {
+                            consider(thread?.channel?.id);
+                            if (into.size >= 500) return;
+                        }
                     }
                 }
             }
-            return [...new Set(result)];
         };
         const notificationIds = (notificationScope: "guild" | "mentions" | "all"): string[] => {
             if (typeof readStateStore?.hasUnread !== "function" || typeof readStateStore.getMentionCount !== "function" || typeof readStateStore.lastMessageId !== "function") return [];
@@ -3211,15 +3252,7 @@ class SolcordRuntimeStore extends Store {
             const knownGuildIds = !notificationPreferences.includeGuilds ? [] : notificationScope === "guild"
                 ? (selectedGuildId ? [selectedGuildId] : [])
                 : Object.keys(guildStore?.getGuilds?.() ?? {}).map(normalizeTimelineAccountId).filter((id): id is string => Boolean(id));
-            const channelIds = cachedGuildChannelIds(knownGuildIds);
-            if (notificationPreferences.includeDms && notificationScope !== "guild" && typeof channelStore?.getSortedPrivateChannels === "function") {
-                for (const channel of channelStore.getSortedPrivateChannels()) {
-                    const id = normalizeTimelineAccountId(channel?.id);
-                    if (id) channelIds.push(id);
-                    if (channelIds.length >= 500) break;
-                }
-            }
-            return [...new Set(channelIds)].filter(id => {
+            const accept = (id: string): boolean => {
                 const channel = channelStore?.getChannel?.(id);
                 const guildId = normalizeTimelineAccountId(channel?.guild_id);
                 if (!notificationPreferences.includeMuted && guildId && (
@@ -3227,7 +3260,17 @@ class SolcordRuntimeStore extends Store {
                     || notificationMuteStore?.isGuildOrCategoryOrChannelMuted?.(guildId, id) === true
                 )) return false;
                 return notificationScope === "mentions" ? readStateStore.getMentionCount!(id) > 0 : readStateStore.hasUnread!(id) || readStateStore.getMentionCount!(id) > 0;
-            }).slice(0, 500);
+            };
+            const channelIds = new Set<string>();
+            collectGuildChannelIds(knownGuildIds, accept, channelIds);
+            if (notificationPreferences.includeDms && notificationScope !== "guild" && channelIds.size < 500 && typeof channelStore?.getSortedPrivateChannels === "function") {
+                for (const channel of channelStore.getSortedPrivateChannels()) {
+                    const id = normalizeTimelineAccountId(channel?.id);
+                    if (id && !channelIds.has(id) && accept(id)) channelIds.add(id);
+                    if (channelIds.size >= 500) break;
+                }
+            }
+            return [...channelIds];
         };
         const markNotificationsRead = (_scope: "guild" | "mentions" | "all", reviewedIds: readonly string[], reviewedMessages: Readonly<Record<string, string>> = {}): void => {
             if (typeof readStateStore?.lastMessageId !== "function" || typeof DiscordModules.Dispatcher?.dispatch !== "function") throw new Error("Discord's reviewed notification action is unavailable.");
@@ -3282,8 +3325,10 @@ class SolcordRuntimeStore extends Store {
                 return true;
             } : undefined,
             currentChannelId: lookups.voiceNoteStudio && typeof selectedChannelStore?.getChannelId === "function" ? () => normalizeTimelineAccountId(selectedChannelStore.getChannelId?.()) : undefined,
-            subscribeCall: voiceParticipantContextAvailable ? listener => subscribeSolcordChangeStores(scope, callContextStores as Array<Required<FluxStore>>, listener) : undefined,
+            // Speaking and voice-state changes arrive in bursts; one sync per frame is enough.
+            subscribeCall: voiceParticipantContextAvailable ? listener => subscribeSolcordChangeStores(scope, callContextStores as Array<Required<FluxStore>>, listener, {coalesce: "frame"}) : undefined,
             setLocalVolume: localVolumeCapability.value ? (userId, percent) => localVolumeCapability.value!.apply(userId, percent) : undefined,
+            localVolumePercent: localVolumeCapability.value ? userId => localVolumeCapability.value!.currentPercent(userId) : undefined,
             localVolumeCapability: localVolumeCapability.state,
             localVolumeCapabilityDetail: localVolumeCapability.detail,
             loadedChannelMessages: typeof messageStore?.getMessages === "function" ? channelId => {
@@ -3318,6 +3363,43 @@ class SolcordRuntimeStore extends Store {
             dmUnreadCount: lookups.peopleAndSpaces && typeof readStateStore?.getMentionCount === "function" ? dmUnreadCount : undefined,
             dmLastMessageTimestamp: lookups.peopleAndSpaces && typeof readStateStore?.lastMessageId === "function" ? dmLastMessageTimestamp : undefined,
             dmCategory: lookups.peopleAndSpaces && typeof channelStore?.getChannel === "function" ? dmCategory : undefined,
+            pinPrivateChannels: lookups.peopleAndSpaces ? order => {
+                const store = getStore("PrivateChannelSortStore") as {getPrivateChannelIds?(): unknown; emitChange?(): void;} | undefined;
+                if (typeof store?.getPrivateChannelIds !== "function") return undefined;
+                // The same input and pins give the same array, so Discord's store
+                // subscribers see a stable value and do not re-render for nothing.
+                let lastInput: unknown;
+                let lastSignature = "";
+                let lastOutput: string[] = [];
+                const sortStore = store as unknown as {getPrivateChannelIds: (...args: unknown[]) => unknown;};
+                const release = Patcher.after("Solcord~PinnedDms", sortStore, "getPrivateChannelIds", (_thisObject: unknown, _args: unknown[], result: unknown) => {
+                    if (!Array.isArray(result)) return result;
+                    const pins = order();
+                    if (!pins.length) return result;
+                    const signature = pins.join(",");
+                    if (result === lastInput && signature === lastSignature) return lastOutput;
+                    const present = new Set(result as unknown[]);
+                    const first = pins.filter(id => present.has(id));
+                    const firstSet = new Set(first);
+                    lastOutput = [...first, ...(result as string[]).filter(id => !firstSet.has(id))];
+                    lastInput = result;
+                    lastSignature = signature;
+                    return lastOutput;
+                });
+                if (typeof release !== "function") return undefined;
+                try {store.emitChange?.();}
+                catch {/* The order applies on Discord's next change. */}
+                return () => {
+                    release();
+                    try {store.emitChange?.();}
+                    catch {/* Discord restores its order on its next change. */}
+                };
+            } : undefined,
+            refreshPrivateChannels: lookups.peopleAndSpaces ? () => {
+                const store = getStore("PrivateChannelSortStore") as {emitChange?(): void;} | undefined;
+                try {store?.emitChange?.();}
+                catch {/* The order applies on Discord's next change. */}
+            } : undefined,
             peopleState: this.#sessionPeopleState,
             peopleStatePersistence: this.#peopleStatePersistent ? "encrypted" : "session",
             savePeopleState: state => {
@@ -3513,10 +3595,20 @@ class SolcordRuntimeStore extends Store {
             modalKey = typeof openedModal === "string" || typeof openedModal === "number" ? openedModal : "solcord-guarded-split-review";
             release = scope.own(dispose, "element");
             if (scope.disposed) return;
-            routeTimer = globalThis.setInterval(() => {
-                if (window.location.href !== previousHref) release();
-            }, 200) as unknown as number;
-            releaseRouteTimer = scope.own(() => globalThis.clearInterval(routeTimer), "interval");
+            // Leaving the channel closes the review. Discord's selected-channel store says so
+            // when it happens; polling the address remains only for builds without it.
+            const routeStore = getStore("SelectedChannelStore") as {addChangeListener?(listener: () => void): void; removeChangeListener?(listener: () => void): void;} | undefined;
+            if (typeof routeStore?.addChangeListener === "function" && typeof routeStore.removeChangeListener === "function") {
+                const onRoute = () => {if (window.location.href !== previousHref) release();};
+                routeStore.addChangeListener(onRoute);
+                releaseRouteTimer = scope.own(() => routeStore.removeChangeListener!(onRoute), "listener");
+            }
+            else {
+                routeTimer = globalThis.setInterval(() => {
+                    if (window.location.href !== previousHref) release();
+                }, 200) as unknown as number;
+                releaseRouteTimer = scope.own(() => globalThis.clearInterval(routeTimer), "interval");
+            }
         }
         catch {
             dispose();
@@ -3857,6 +3949,25 @@ class SolcordRuntimeStore extends Store {
                     && typeof dispatcher.subscribe === "function"
                     && typeof dispatcher.unsubscribe === "function",
                 blockedValue: () => undefined,
+                // Discord's own dispatcher interceptor sees each action once, so every
+                // other dispatch costs nothing. The method patch remains the fallback.
+                install: ({module}, blocked) => {
+                    const interceptors = (module as {_interceptors?: unknown;})._interceptors;
+                    const addInterceptor = module.addInterceptor;
+                    if (typeof addInterceptor !== "function" || !Array.isArray(interceptors)) return undefined;
+                    const interceptor = (action: unknown) => {
+                        if (blocked() && action && typeof action === "object" && (action as {type?: unknown;}).type === "RUNNING_GAMES_CHANGE" && Array.isArray((action as {games?: unknown;}).games)) {
+                            (action as {games: unknown[];}).games = [];
+                        }
+                        return false;
+                    };
+                    Reflect.apply(addInterceptor, module, [interceptor]);
+                    if (!interceptors.includes(interceptor)) return undefined;
+                    return () => {
+                        const index = interceptors.indexOf(interceptor);
+                        if (index >= 0) interceptors.splice(index, 1);
+                    };
+                },
                 intercept: (thisObject, args, original) => {
                     const [action, ...rest] = args;
                     if (!action || typeof action !== "object" || (action as {type?: unknown;}).type !== "RUNNING_GAMES_CHANGE") return Reflect.apply(original, thisObject, args);
@@ -3938,6 +4049,18 @@ class SolcordRuntimeStore extends Store {
             ]
         });
         const optional = adapter.start();
+        // Sentry wraps every console method to keep breadcrumbs in memory. While optional
+        // crash reporting is blocked, those wrappers are unwrapped and restored afterwards.
+        if (preferences.crashReporting === "block-optional") {
+            const consoleMethods = console as unknown as Record<string, unknown>;
+            for (const key of ["debug", "info", "log", "warn", "error", "assert", "trace"]) {
+                const wrapper = consoleMethods[key] as {__sentry_original__?: unknown;} | undefined;
+                const original = wrapper?.__sentry_original__;
+                if (typeof wrapper !== "function" || typeof original !== "function") continue;
+                consoleMethods[key] = original;
+                this.#privacyScope.own(() => {if (consoleMethods[key] === original) consoleMethods[key] = wrapper;}, "patch");
+            }
+        }
         const core: PrivacyCapabilityRecord = {dataClass: "core-discord", state: "Protected", summary: "Authentication, chat, voice, media, moderation, safety, and client security updates remain allowed."};
         const updates: PrivacyCapabilityRecord = preferences.updates === "manual"
             ? {dataClass: "solcord-updates", state: "Protected", summary: "Automatic Solcord, plugin, and theme checks are paused. Check for updates remains available on demand."}
@@ -4213,7 +4336,7 @@ class SolcordRuntimeStore extends Store {
         const settings = SolcordSettings.module("performance-hud");
         const preferences = SolcordSettings.snapshot().productPreferences;
         const configuredSeconds = Number(settings.values.sampleSeconds) || 5;
-        const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, preferences.appearance.motion, globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
+        const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, preferences.appearance.motion, solcordReducedMotionRequested());
         const seconds = Math.max(configuredSeconds, policy.sampleSeconds);
         let overlay: HTMLElement | undefined;
         if (settings.values.showOverlay === true) {
@@ -4384,8 +4507,7 @@ class SolcordRuntimeStore extends Store {
             html.solcord-stream-shield .solcord-stream-redaction {filter: blur(11px) saturate(0) !important; opacity: .16 !important; user-select: none !important;}
             .solcord-stream-preview::after {content: "STREAM SHIELD PREVIEW"; position: fixed; inset: 12px 12px auto auto; z-index: 2147483647; padding: 6px 9px; color: #161819; background: #f4b860; font: 700 11px/1 sans-serif; letter-spacing: .08em; border-radius: 3px;}
         `);
-        const observer = new MutationObserver(schedule);
-        scope.observe(observer, document.body, {childList: true, subtree: true});
+        scope.own(observeSolcordPage(records => {if (solcordRecordsChangeChildren(records)) schedule();}), "observer");
         scope.listen(window, "popstate", schedule);
         scope.listen(window, "hashchange", schedule);
         scope.own(() => {

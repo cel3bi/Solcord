@@ -16,7 +16,9 @@ function start(providers: Record<string, boolean>) {
     let detailsReads = 0;
     const controller = new SolcordNativeSuiteController(scope, providers, {
         peopleState: {pinnedDmIds: ["111"], hiddenGuildIds: ["222"], guildAliases: {222: "My workspace"}, favoriteFriendIds: [], hiddenFriendIds: []},
-        guildDetails: () => {detailsReads++; return {name: "Workshop", channelCount: 12};}
+        guildDetails: () => {detailsReads++; return {name: "Workshop", channelCount: 12};},
+        // Discord's DM order; pins are applied there rather than to rendered rows.
+        pinPrivateChannels: () => () => {}
     });
     owned.push({controller, scope, root});
     controller.start();

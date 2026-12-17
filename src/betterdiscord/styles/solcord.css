@@ -346,17 +346,11 @@ html:not([data-solcord-accent="system"])[data-solcord-accent] .solcord-panel { -
  * the dimensions. Comfortable is explicit so switching back restores every
  * surface without a reload. */
 html[data-solcord-density="comfortable"] {
-    --sc-density-channel-height: 38px;
-    --sc-density-member-height: 44px;
-    --sc-density-friend-height: 54px;
     --sc-density-composer-height: 44px;
     --sc-density-message-space: 0.42rem;
 }
 
 html[data-solcord-density="compact"] {
-    --sc-density-channel-height: 30px;
-    --sc-density-member-height: 36px;
-    --sc-density-friend-height: 44px;
     --sc-density-composer-height: 38px;
     --sc-density-message-space: 0.16rem;
     --custom-message-spacing-vertical-container-cozy: var(--sc-density-message-space);
@@ -367,15 +361,10 @@ html[data-solcord-density] :is(#app-mount, .theme-dark, .theme-darker, .theme-mi
     --custom-message-spacing-vertical-container-cozy: var(--sc-density-message-space);
 }
 
-/* Comfortable is Discord's own row geometry. Only compact tightens rows, and
- * never DM rows: their avatars, close buttons and activity lines need Discord's
- * height, and a shorter outer row let them spill into their neighbours. */
-html[data-solcord-density="compact"] #app-mount [class*="sidebarList_"] [class*="link_"] {
-    height: var(--sc-density-channel-height);
-    min-height: var(--sc-density-channel-height);
-}
-html[data-solcord-density="compact"] #app-mount [class*="membersWrap_"] [class*="member_"] { height: var(--sc-density-member-height); min-height: var(--sc-density-member-height); }
-html[data-solcord-density="compact"] #app-mount [class*="peopleListItem_"] { height: var(--sc-density-friend-height); min-height: var(--sc-density-friend-height); }
+/* Density never changes the height of rows in Discord's virtualized lists (channels,
+ * DMs, members, friends): Discord places those rows at heights its code assumes, and a
+ * shorter row leaves gaps or pushes rows out of view while scrolling. Density tightens
+ * the conversation and the composer instead. */
 html[data-solcord-density] #app-mount [class*="channelTextArea_"] [class*="scrollableContainer_"] { min-height: var(--sc-density-composer-height); }
 html[data-solcord-density="compact"] #app-mount li[id^="chat-messages-"] { margin-block: 0; padding-block: 1px; }
 html[data-solcord-density="comfortable"] #app-mount li[id^="chat-messages-"] { padding-block: 3px; }

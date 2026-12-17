@@ -811,6 +811,9 @@ value: class {
         document.body.append(host);
         const scope = new SolcordDisposalScope();
         const saved: unknown[] = [];
+        let pinOrder: (() => readonly string[]) | undefined;
+        let pinsReleased = false;
+        let refreshes = 0;
         const controller = new SolcordNativeSuiteController(scope, {
             PinDMs: true,
             ServerHider: true,
@@ -820,6 +823,11 @@ value: class {
         }, {
             peopleState: {pinnedDmIds: ["111"], hiddenGuildIds: ["222"], guildAliases: {222: "Workshop"}, favoriteFriendIds: ["901"], hiddenFriendIds: []},
             savePeopleState: state => saved.push(structuredClone(state)),
+            pinPrivateChannels: order => {
+                pinOrder = order;
+                return () => {pinsReleased = true;};
+            },
+            refreshPrivateChannels: () => {refreshes++;},
             guildDetails: () => ({name: "Original", ownerLabel: "Ada", memberCount: 42, createdAt: 1_700_000_000_000, joinedAt: 1_710_000_000_000, channelCount: 12, roleCount: 7, boostCount: 3, locale: "en-US"}),
             loadedFriends: () => [
                 {id: "901", label: "Zed", status: "offline", relationship: "friend", relationshipSince: 1_700_000_000_000, mutualGuildCount: 2},
@@ -834,7 +842,9 @@ value: class {
         const guildContainer = host.querySelector<HTMLElement>("li")!;
         const guildLink = host.querySelector<HTMLAnchorElement>("a[href='/channels/222']")!;
         expect(dm.dataset.solcordPinnedDm).toBe("true");
-        expect(dm.style.order).toBe("-1000");
+        // Pins reorder Discord's own DM order; rows in its virtualized list keep their layout.
+        expect(pinOrder?.()).toEqual(["111"]);
+        expect(dm.style.order).toBe("7");
         expect(guildContainer.style.display).toBe("none");
         expect(controller.providerReady("PinDMs")).toBeTrue();
         expect(controller.providerReady("ServerHider")).toBeTrue();
@@ -864,12 +874,15 @@ value: class {
         expect(guildLink.getAttribute("aria-label")).toContain("joined");
         controller.unpinDm("111");
         controller.clearGuildAlias("222");
+        expect(pinOrder?.()).toEqual([]);
+        expect(refreshes).toBeGreaterThan(0);
         expect(dm.style.order).toBe("7");
         expect(guildLink.getAttribute("aria-label")).toContain("Original");
         expect(saved).toHaveLength(6);
 
         controller.dispose();
         scope.dispose();
+        expect(pinsReleased).toBeTrue();
         expect(dm.style.order).toBe("7");
         expect(guildContainer.style.display).toBe("grid");
         expect(guildLink.hasAttribute("aria-label")).toBeFalse();
@@ -883,6 +896,7 @@ value: class {
         let streamerMode = false;
         let streamerListener: (() => void) | undefined;
         let released = false;
+        let recentOrder: (() => readonly string[]) | undefined;
         const scope = new SolcordDisposalScope();
         const controller = new SolcordNativeSuiteController(scope, {PinDMs: true, ServerHider: true}, {
             peopleState: {pinnedDmIds: ["111", "112"], hiddenGuildIds: ["222"], guildAliases: {}, favoriteFriendIds: [], hiddenFriendIds: []},
@@ -890,6 +904,10 @@ value: class {
             dmUnreadCount: id => id === "112" ? 4 : 0,
             dmLastMessageTimestamp: id => id === "112" ? 2 : 1,
             dmCategory: () => "friends",
+            pinPrivateChannels: order => {
+                recentOrder = order;
+                return () => {};
+            },
             streamerModeActive: () => streamerMode,
             subscribeStreamerMode: listener => {streamerListener = listener; return () => {released = true;};}
         });
@@ -898,12 +916,13 @@ value: class {
         const one = host.querySelector<HTMLElement>(".channel_dm-one")!;
         const two = host.querySelector<HTMLElement>(".channel_dm-two")!;
         const guild = host.querySelector<HTMLElement>(".guild")!;
-        expect(two.style.order).toBe("-1000");
-        expect(one.style.order).toBe("-999");
+        expect(recentOrder?.()).toEqual(["112", "111"]);
+        expect(two.style.order).toBe("");
+        expect(one.style.order).toBe("");
         expect(two.dataset.solcordPinnedUnread).toBe("4");
         expect(two.dataset.solcordPinIcon).toBe("false");
         expect(two.dataset.solcordPinnedCategoryLabel).toBe("Friends");
-        expect(two.dataset.solcordPinnedCategoryFirst).toBe("true");
+        expect(two.dataset.solcordPinnedCategoryFirst).toBeUndefined();
         expect(guild.style.display).not.toBe("none");
         streamerMode = true;
         streamerListener?.();

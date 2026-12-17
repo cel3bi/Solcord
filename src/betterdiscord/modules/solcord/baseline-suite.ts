@@ -3,6 +3,7 @@
 import type {SolcordBaselinePreferences, SolcordLayoutRegion} from "@common/solcord/product";
 
 import {SolcordDisposalScope} from "./disposal";
+import {observeSolcordPage, solcordRecordsChangeChildren} from "./page-observer";
 
 const MESSAGE_LINK = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/channels\/(?:@me|\d{1,32})\/(\d{1,32})\/(\d{1,32})(?:[/?#]|$)/i;
 const REGION_CLASSES: Readonly<Record<SolcordLayoutRegion, string>> = Object.freeze({
@@ -318,8 +319,7 @@ export class SolcordBaselineSuite {
         scan();
         this.#statusReconcilers.add(scan);
         scope.own(() => this.#statusReconcilers.delete(scan));
-        const observer = new MutationObserver(schedule);
-        scope.observe(observer, document.body, {childList: true, subtree: true});
+        scope.own(observeSolcordPage(records => {if (solcordRecordsChangeChildren(records)) schedule();}), "observer");
         scope.own(() => {
             clearTargets();
         }, "element");
@@ -384,9 +384,10 @@ export class SolcordBaselineSuite {
         scan();
         this.#statusReconcilers.add(scan);
         scope.own(() => this.#statusReconcilers.delete(scan));
-        const observer = new MutationObserver(mutations => {
+        scope.own(observeSolcordPage(mutations => {
             let removedControl = false;
             for (const mutation of mutations) {
+                if (mutation.type !== "childList") continue;
                 const message = mutation.target instanceof Element ? mutation.target.closest<HTMLElement>(MESSAGE_CONTAINER_SELECTOR) : null;
                 if (message) dirtyMessages.add(message);
                 for (const node of mutation.addedNodes) {
@@ -399,8 +400,7 @@ export class SolcordBaselineSuite {
                 }
             }
             if (dirtyMessages.size || removedControl) schedule();
-        });
-        scope.observe(observer, document.body, {childList: true, subtree: true});
+        }), "observer");
         scope.own(() => {
             for (const [candidate, {button, listener}] of controls) {
                 button.removeEventListener("click", listener);

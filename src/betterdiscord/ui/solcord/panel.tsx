@@ -18,7 +18,7 @@ import MessageTimelinePanel from "./timeline";
 import PrivacyProtectionPanel from "./privacy";
 import {CatalogBrowser, CuratedAddonSet} from "./addon-catalog";
 import {SOLCORD_ADDON_PRESENTATION, SOLCORD_POWER_LAB} from "./catalog";
-import {findSolcordWorkspaces, isSolcordTranslationLanguage, normalizeSolcordMediaShelfUrl, normalizeSolcordTranslationEndpoint, prioritizeSolcordPulse, resolveSolcordPerformancePolicy, SOLCORD_PERFORMANCE_POLICIES, SOLCORD_WORKSPACES, type SolcordAppearancePreferences, type SolcordMediaKind, type SolcordPerformanceProfile, type SolcordProductPreferences, type SolcordWorkspaceId} from "@common/solcord/product";
+import {findSolcordWorkspaces, isSolcordTranslationLanguage, normalizeSolcordMediaShelfUrl, normalizeSolcordTranslationEndpoint, prioritizeSolcordPulse, resolveSolcordPerformancePolicy, solcordReducedMotionRequested, SOLCORD_PERFORMANCE_POLICIES, SOLCORD_WORKSPACES, type SolcordAppearancePreferences, type SolcordMediaKind, type SolcordPerformanceProfile, type SolcordProductPreferences, type SolcordWorkspaceId} from "@common/solcord/product";
 import {isSolcordBuiltInAddon, SOLCORD_CLEAN_ROOM_BUILTIN_ADDONS, solcordBuiltInCapability, solcordNativeSuiteFeatureForAddon, type SolcordProviderMigrationPlan} from "@common/solcord/builtin-addons";
 import {SOLCORD_V2_REPLACEMENT_MANIFEST} from "@common/solcord/v2-replacement-manifest";
 import {presentSolcordChannelGlance, type SolcordChannelGlancePresentation} from "@common/solcord/chat-output";
@@ -627,7 +627,7 @@ function NativeSuiteAccountPanel({scope, state}: {scope: NativeSuiteScope; state
     const volume = () => {
         try {
             const activeController = requireController();
-            const preview = activeController.previewLocalVolume(audioUserId.trim(), 100, audioPercent);
+            const preview = activeController.previewLocalVolume(audioUserId.trim(), activeController.currentLocalVolume(audioUserId.trim()), audioPercent);
             if (!window.confirm(`Set local playback for user •${preview.userId.slice(-4)} to ${preview.targetPercent}%? This changes only what you hear.`)) return;
             activeController.applyReviewedLocalVolume();
             setActionStatus("Reviewed local playback volume applied.");
@@ -943,7 +943,7 @@ function AccessibilityControls() {
 function PerformanceProfileControls() {
     const preferences = useStateFromStores(SolcordSettings, () => SolcordSettings.slice("productPreferences"));
     const profile = preferences.performanceProfile;
-    const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const reducedByOs = solcordReducedMotionRequested();
     const policy = resolveSolcordPerformancePolicy(profile, preferences.appearance.motion, reducedByOs);
     const setProfile = useSolcordWrite((performanceProfile: SolcordPerformanceProfile) => SolcordRuntime.setProductPreferences({...SolcordSettings.slice("productPreferences"), performanceProfile}));
     return <Section title="Performance profile" summary="Choose how much background work and motion Solcord may use.">
@@ -1397,7 +1397,7 @@ function AppearanceWorkspace() {
         const current = SolcordSettings.slice("productPreferences");
         return persist({...current, nativeSuite: {...current.nativeSuite, motion: {...current.nativeSuite.motion, ...next}}});
     };
-    const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const reducedByOs = solcordReducedMotionRequested();
     const ambientSelected = preferences.nativeSuite.motion.effect !== "off" && preferences.nativeSuite.motion.effect !== "signal";
     const ambientPaused = ambientSelected && !resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs).ambientEffects;
     const ambientPausedReason = reducedByOs || appearance.motion === "reduced"

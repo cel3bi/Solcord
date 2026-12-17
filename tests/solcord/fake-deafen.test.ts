@@ -99,6 +99,24 @@ toggle: () => true});
         control.stop();
     });
 
+    test("finds the Deafen control in another Discord language by the account panel's two switches", () => {
+        document.body.innerHTML = `<div id="app-mount"><section class="panels_p1"><button role="switch" aria-checked="false" aria-label="Stummschalten">M</button><button role="switch" aria-checked="false" aria-label="Ein-/Ausgabe stummschalten">D</button><button aria-label="Benutzereinstellungen">S</button></section></div>`;
+        const control = new SolcordFakeDeafenButton({document,
+            getStatus: () => ({phase: "off", detail: "off", connected: true, accountBound: true, capturedVoiceState: false, armed: false}),
+            toggle: () => true});
+        expect(control.start()).toBeTrue();
+        expect(document.querySelector("button[aria-label='Ein-/Ausgabe stummschalten']")?.nextElementSibling?.hasAttribute("data-solcord-fake-deafen")).toBeTrue();
+        control.stop();
+        // Anything other than the expected two switches is left alone.
+        document.body.innerHTML = `<div id="app-mount"><section class="panels_p1"><button role="switch" aria-label="Stummschalten">M</button></section></div>`;
+        const unsure = new SolcordFakeDeafenButton({document,
+            getStatus: () => ({phase: "off", detail: "off", connected: true, accountBound: true, capturedVoiceState: false, armed: false}),
+            toggle: () => true});
+        unsure.start();
+        try {expect(document.querySelector("[data-solcord-fake-deafen]")).toBeNull();}
+        finally {unsure.stop();}
+    });
+
     test("the adjacent control exposes pending work and clears busy feedback when it settles", () => {
         document.body.innerHTML = `<div id="app-mount"><button aria-label="Deafen">D</button></div>`;
         const status = {phase: "ready" as const, detail: "Waiting for a native Deafen update.", connected: true, accountBound: true, capturedVoiceState: false, armed: false, pending: true};

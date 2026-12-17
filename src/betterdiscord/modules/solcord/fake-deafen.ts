@@ -61,6 +61,17 @@ export interface SolcordFakeDeafenButtonDependencies {
  * no React handlers or private state survive cloneNode. Solcord owns the new
  * event listener, accessible state, badge, observer, and teardown.
  */
+/**
+ * In another Discord language the labels above are translated. The account panel's
+ * microphone and headphone controls are its two on/off switches, in that order, so
+ * the second one is Deafen; anything other than exactly two switches is left alone.
+ */
+function localizedDeafenButton(root: ParentNode): HTMLButtonElement | null {
+    const panel = root.querySelector("section[class*=\"panels_\"]");
+    const switches = panel ? [...panel.querySelectorAll<HTMLButtonElement>("button[role=\"switch\"]:not([data-solcord-fake-deafen])")] : [];
+    return switches.length === 2 ? switches[1] : null;
+}
+
 export class SolcordFakeDeafenButton {
     #button?: HTMLButtonElement;
     #observer?: MutationObserver;
@@ -133,7 +144,7 @@ export class SolcordFakeDeafenButton {
             "button[aria-label=\"Undeafen\"]",
             "button[aria-label^=\"Undeafen \" i]",
             "button[data-list-item-id*=\"deafen\" i]"
-        ].join(","));
+        ].join(",")) ?? localizedDeafenButton(root);
         if (!native || native.dataset.solcordFakeDeafen !== undefined) return false;
         const button = native.cloneNode(true) as HTMLButtonElement;
         button.removeAttribute("id");

@@ -105,18 +105,18 @@ describe("Solcord full-shell appearance contract", () => {
         expect(shell).toContain("color-mix(in srgb, var(--sc-runtime-accent)");
     });
 
-    test("defines a materially different reversible density on shell rows, messages, and composer", () => {
+    test("defines a materially different reversible density on messages and the composer", () => {
         const comfortable = block("html[data-solcord-density=\"comfortable\"]");
         const compact = block("html[data-solcord-density=\"compact\"]");
-        for (const token of ["--sc-density-channel-height", "--sc-density-member-height", "--sc-density-friend-height", "--sc-density-composer-height", "--sc-density-message-space"]) {
+        for (const token of ["--sc-density-composer-height", "--sc-density-message-space"]) {
             expect(comfortable).toContain(`${token}:`);
             expect(compact).toContain(`${token}:`);
             expect(property(comfortable, token)).not.toBe(property(compact, token));
         }
-        for (const surface of ["sidebarList_", "privateChannels_", "membersWrap_", "peopleListItem_", "channelTextArea_", "chat-messages-"]) expect(CSS).toContain(surface);
-        expect(CSS).toContain("height: var(--sc-density-channel-height)");
-        expect(CSS).toContain("height: var(--sc-density-member-height)");
-        expect(CSS).toContain("height: var(--sc-density-friend-height)");
+        for (const surface of ["channelTextArea_", "chat-messages-"]) expect(CSS).toContain(surface);
+        // Discord's virtualized lists place rows at fixed heights; density must never resize them.
+        for (const row of ["--sc-density-channel-height", "--sc-density-member-height", "--sc-density-friend-height"]) expect(CSS).not.toContain(row);
+        expect(CSS).not.toMatch(/html\[data-solcord-density[^{]*(?:membersWrap_|peopleListItem_|sidebarList_)[^{]*\{[^}]*height/);
         expect(CSS).toContain("html[data-solcord-density=\"comfortable\"] #app-mount li[id^=\"chat-messages-\"]");
         expect(CSS).toContain("html[data-solcord-density=\"compact\"] #app-mount li[id^=\"chat-messages-\"]");
         expect(CSS).toContain(".solcord-panel.solcord-density-compact .solcord-workspace-nav button");

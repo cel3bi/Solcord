@@ -2,10 +2,16 @@ import type {Fiber} from "react-reconciler";
 import DiscordModules from "@modules/discordmodules";
 import React, {type RefObject} from "react";
 
+// React's fiber key carries a random suffix that is fixed for the page's lifetime.
+let fiberKey: string | undefined;
 export function getInternalInstance(node: Element): Fiber | null {
     if (node.__reactFiber$) return node.__reactFiber$;
+    if (fiberKey && fiberKey in node) return node[fiberKey as keyof typeof node] as unknown as Fiber;
     const key = Object.keys(node).find(k => k.startsWith("__reactInternalInstance") || k.startsWith("__reactFiber"));
-    if (key) return node[key as keyof typeof node] as Fiber;
+    if (key) {
+        fiberKey = key;
+        return node[key as keyof typeof node] as Fiber;
+    }
     return null;
 }
 

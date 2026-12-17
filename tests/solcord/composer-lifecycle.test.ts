@@ -35,10 +35,16 @@ describe("Composer Toolkit ownership", () => {
         const {time, label} = timestamp();
         let clicks = 0;
         label.addEventListener("click", () => clicks++);
+        // React owns this text node; it must be changed in place, never replaced.
+        const reactText = label.firstChild;
+        const original = reactText?.textContent ?? null;
         const {controller, scope} = start({CompleteTimestamps: true});
         expect(time.textContent).toContain("2026-09-02");
+        expect(label.firstChild === reactText).toBeTrue();
         controller.dispose();
         scope.dispose();
+        expect(label.firstChild === reactText).toBeTrue();
+        expect(reactText?.textContent).toBe(original);
         expect(time.firstElementChild === label).toBeTrue();
         label.click();
         expect(clicks).toBe(1);

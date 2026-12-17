@@ -9,14 +9,20 @@ import {setSolcordRequestBlocker} from "./web-request-policy";
 
 let preferences = defaultStrictPrivacyPreferences();
 const installed = new WeakSet<Session>();
+const DISCORD_HOSTS = ["discord.com", "ptb.discord.com", "canary.discord.com", "discordapp.com"];
 export function optionalDiscordRequestClass(value: string): "telemetry" | "crash-reporting" | undefined {
     try {
         const url = new URL(value);
         if (url.protocol !== "https:" || url.port || url.username || url.password) return;
-        if (["discord.com", "ptb.discord.com", "canary.discord.com", "discordapp.com"].includes(url.hostname)
-            && /^\/api\/(?:v[0-9]+\/)?(?:science|track)\/?$/.test(url.pathname)) return "telemetry";
-        if ((url.hostname === "sentry.io" || url.hostname.endsWith(".ingest.sentry.io") || url.hostname === "sentry.discord.com" || url.hostname === "sentry.discordapp.com")
-            && /^\/api\/[0-9]+\/(?:store|envelope)\/?$/.test(url.pathname)) return "crash-reporting";
+        if (DISCORD_HOSTS.includes(url.hostname)) {
+            // Analytics events, and the client metrics batch (/metrics and /metrics/v2).
+            if (/^\/api\/(?:v[0-9]+\/)?(?:science|track|metrics(?:\/v[0-9]+)?)\/?$/.test(url.pathname)) return "telemetry";
+            // Discord's relay to its crash-reporting service.
+            if (/^\/error-reporting-proxy(?:\/[a-z0-9-]+)*\/?$/.test(url.pathname)) return "crash-reporting";
+        }
+        // Any Sentry ingest host (EU, US and project subdomains), including native crash dumps.
+        if ((url.hostname === "sentry.io" || url.hostname.endsWith(".sentry.io") || url.hostname === "sentry.discord.com" || url.hostname === "sentry.discordapp.com")
+            && /^\/api\/[0-9]+\/(?:store|envelope|minidump)\/?$/.test(url.pathname)) return "crash-reporting";
     }
     catch {/* Unknown destinations are never classified by a loose substring. */}
 }
@@ -83,6 +89,6 @@ export function synchronizeNativePrivacy(value: unknown): Pick<SolcordPrivacyPre
 export function installNativePrivacyGuard(session: Session | undefined): void {
     if (!session?.webRequest || installed.has(session)) return;
     preferences = loadPersistedPrivacy();
-    setSolcordRequestBlocker(session, {urls: ["https://discord.com/*", "https://ptb.discord.com/*", "https://canary.discord.com/*", "https://discordapp.com/*", "https://sentry.io/*", "https://*.ingest.sentry.io/*", "https://sentry.discord.com/*", "https://sentry.discordapp.com/*"]}, details => optionalDiscordRequestBlocked(details.url, preferences));
+    setSolcordRequestBlocker(session, {urls: ["https://discord.com/*", "https://ptb.discord.com/*", "https://canary.discord.com/*", "https://discordapp.com/*", "https://sentry.io/*", "https://*.sentry.io/*", "https://sentry.discord.com/*", "https://sentry.discordapp.com/*"]}, details => optionalDiscordRequestBlocked(details.url, preferences));
     installed.add(session);
 }

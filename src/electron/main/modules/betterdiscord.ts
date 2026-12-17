@@ -12,6 +12,8 @@ import {RendererDocumentInjectionGuard} from "./renderer-document-guard";
 import {normalizeClientModCompatibilityConfig, type ClientModCompatibilityConfig} from "./client-mod-config";
 import {isTrustedSolcordIpcUrl} from "./solcord-ipc-authority";
 import {RendererStartupWatchdog, rendererStartupFailureScript} from "./renderer-startup-health";
+import {watchRendererHang} from "./renderer-hang";
+import {mergeFeatureSwitches} from "./feature-switches";
 
 // Build info file only exists for non-linux (for current injection)
 const appPath = electron.app.getAppPath();
@@ -28,6 +30,7 @@ bdFolder += "/";
 const BD_ACCENT_COLOR = "#3E82E5";
 
 let hasCrashed = false;
+
 export default class BetterDiscord {
     static _settings: Record<string, Record<string, any>>;
     private static initializedWindows = new WeakSet<BrowserWindow>();
@@ -305,6 +308,22 @@ export default class BetterDiscord {
             hasCrashed = true;
         });
 
+        watchRendererHang(browserWindow, {
+            ask: () => electron.dialog.showMessageBox(browserWindow, {
+                title: "Discord is not responding",
+                type: "warning",
+                message: "Discord has stopped responding",
+                detail: "An add-on may be stuck. You can keep waiting, or reload this window without Solcord for now. Your settings, plugins and themes are kept, and Solcord comes back the next time Discord starts.",
+                buttons: ["Keep Waiting", "Reload Without Solcord"],
+                defaultId: 0,
+                cancelId: 0
+            }).then(result => result.response === 1),
+            reloadWithoutSolcord: () => {
+                hasCrashed = true;
+                browserWindow.webContents.reload();
+            }
+        });
+
         // Seems to be windows exclusive. MacOS requires a build plist change
         if (!isSolcordAcceptanceMode() && !this.protocolListenersRegistered && electron.app.setAsDefaultProtocolClient("betterdiscord")) {
             this.protocolListenersRegistered = true;
@@ -337,11 +356,8 @@ export default class BetterDiscord {
 
     static disableMediaKeys() {
         if (!BetterDiscord.getSetting("general", "mediaKeys")) return;
-        const originalDisable = electron.app.commandLine.getSwitchValue("disable-features") || "";
-        const features = new Set(originalDisable.split(",").map(feature => feature.trim()).filter(Boolean));
-        features.add("HardwareMediaKeyHandling");
-        features.add("MediaSessionService");
-        electron.app.commandLine.appendSwitch("disable-features", [...features].join(","));
+        mergeFeatureSwitches(electron.app.commandLine);
+        electron.app.commandLine.appendSwitch("disable-features", "HardwareMediaKeyHandling,MediaSessionService");
     }
 }
 

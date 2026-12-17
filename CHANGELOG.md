@@ -1,5 +1,36 @@
 # Solcord Changelog
 
+## 2.0.7 - More private, steadier, features that do what they say
+
+- More private under Strict Privacy:
+  - Client metrics are blocked along with analytics events.
+  - Crash reports are blocked on every Sentry host (including the US region and native crash dumps) and through Discord's crash-report relay.
+  - Sentry's console wrappers are removed while optional crash reporting is blocked.
+  - Running-game detection is filtered by Discord's dispatcher hook instead of passing every dispatch through Solcord.
+- Steadier:
+  - When Discord stops responding for ten seconds, Solcord offers to keep waiting or reload without Solcord for now.
+  - A plugin patch that keeps failing counts toward Plugin Doctor's quarantine, and its errors are logged once every ten seconds.
+  - Patches a plugin forgot to remove are removed when it stops.
+  - Context-menu additions reach Discord's newer menus.
+  - Module search ignores exports that claim every key.
+  - Discord's feature switches are merged with Solcord's instead of replacing them.
+  - After a Discord update, Solcord watches Discord's folder for the new version instead of checking every minute.
+- Lighter:
+  - One page observer serves every feature.
+  - Patched functions no longer filter their patch lists on every call.
+  - Call Context handles bursts of speaking changes once per frame.
+  - Message grouping keeps each message's identity, so loading history no longer remounts every message.
+  - Discord's page-wide `:has(.gameOption_…)` rule is removed.
+  - Themes set selection colours once on the page root.
+- Fixes:
+  - Pinned DMs move to the top of Discord's DM list, including DMs out of view.
+  - Audio Console sets the volume you chose, in Discord's own units, and shows the current volume.
+  - Fake Deafen works when Discord is set to another language.
+  - Complete timestamps change Discord's text in place instead of replacing its node.
+  - Notification Review finds every unread channel and thread across all servers.
+  - Compact density no longer changes row heights in Discord's fixed-height lists.
+  - Discord's own Reduce Motion setting stops Solcord's motion.
+
 ## 2.0.6 - Smoother, lighter, nothing clipped
 
 - Less work while Discord runs: under the same Discord-like page activity, Solcord's own script work drops from 8.7 ms to 0.9 ms per frame (about 9.4× less), and the style recalculation its stylesheets cause drops about 39× (4.4 s to 0.1 s over 400 frames in Chromium).

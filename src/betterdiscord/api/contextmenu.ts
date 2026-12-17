@@ -361,8 +361,34 @@ class MenuPatcher {
                 if (nodeProps?.navId ?? nodeProps?.children?.props?.navId) {
                     MenuPatcher.runPatches(nodeProps.navId ?? nodeProps?.children?.props?.navId, res as any, props, instance);
                 }
+                // Newer menus render their layer through a function child; patch what it renders.
+                // Adapted from BetterDiscord upstream (Apache-2.0, api/contextmenu.ts).
+                else if (typeof nodeProps?.children === "function") {
+                    const children = nodeProps.children;
+
+                    res = React.cloneElement(res, {
+                        // @ts-expect-error function children exist on these layers
+                        children: (...args: any[]) => {
+                            const child = children(...args);
+
+                            if (React.isValidElement(child)) {
+                                const childProps = child.props as any;
+                                const layer = typeof childProps?.children === "object" ? childProps.children : child;
+
+                                if (childProps?.navId ?? childProps?.children?.props?.navId) {
+                                    MenuPatcher.runPatches(childProps.navId ?? childProps?.children?.props?.navId, child as any, props, instance);
+                                }
+                                else if (layer?.type && typeof layer.type !== "string") {
+                                    MenuPatcher.patchRecursive(layer, depth);
+                                }
+                            }
+
+                            return child;
+                        }
+                    });
+                }
                 else {
-                    const layer = nodeProps?.children ? nodeProps.children : res;
+                    const layer = typeof nodeProps?.children === "object" ? nodeProps.children : res;
 
                     if (layer?.type && typeof layer.type !== "string") {
                         MenuPatcher.patchRecursive(layer, depth);

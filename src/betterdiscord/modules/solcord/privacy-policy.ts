@@ -21,6 +21,11 @@ export interface PrivacyMethodSpec {
     validate(target: PrivacyMethodTarget): boolean;
     blockedValue(thisObject: unknown, args: unknown[]): unknown;
     intercept?(thisObject: unknown, args: unknown[], original: OutboundMethod): unknown;
+    /**
+     * A cheaper native hook than patching the method (for example Discord's dispatcher
+     * interceptor). Returns its release, or nothing to fall back to the method patch.
+     */
+    install?(target: PrivacyMethodTarget, blocked: () => boolean): (() => void) | undefined;
 }
 
 export interface PrivacyPolicyPatcher {
@@ -121,14 +126,20 @@ export class SolcordPrivacyPolicyAdapter {
                 if (!resolved || !valid) continue;
 
                 let release: (() => void) | null | undefined;
-                try {
-                    release = this.#options.patcher.instead(PATCH_CALLER, resolved.module, resolved.key, (thisObject, args, original) => {
-                        if (!privacyCategoryBlocked(this.#options.preferences(), dataClass)) return Reflect.apply(original, thisObject, args);
-                        if (spec.intercept) return spec.intercept(thisObject, args, original);
-                        return spec.blockedValue(thisObject, args);
-                    }, {forcePatch: false});
+                if (spec.install) {
+                    try {release = spec.install(resolved, () => privacyCategoryBlocked(this.#options.preferences(), dataClass));}
+                    catch {release = undefined;}
                 }
-                catch {continue;}
+                if (typeof release !== "function") {
+                    try {
+                        release = this.#options.patcher.instead(PATCH_CALLER, resolved.module, resolved.key, (thisObject, args, original) => {
+                            if (!privacyCategoryBlocked(this.#options.preferences(), dataClass)) return Reflect.apply(original, thisObject, args);
+                            if (spec.intercept) return spec.intercept(thisObject, args, original);
+                            return spec.blockedValue(thisObject, args);
+                        }, {forcePatch: false});
+                    }
+                    catch {continue;}
+                }
                 if (typeof release !== "function") continue;
                 this.#options.scope.own(release, "patch");
                 protectedCount++;
