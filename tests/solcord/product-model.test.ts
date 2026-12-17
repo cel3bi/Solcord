@@ -54,7 +54,7 @@ describe("Solcord V2 product model", () => {
             returnLaterRetentionDays: -1
         });
 
-        expect(normalized.appearance).toEqual({mode: "follow-discord", accent: "glacier", density: "comfortable", motion: "follow-system", messageShape: "discord"});
+        expect(normalized.appearance).toEqual({mode: "follow-discord", accent: "glacier", density: "comfortable", motion: "follow-system", messageShape: "discord", shell: "discord"});
         expect(normalized.safety).toEqual({linkLens: true, domainMemory: "warn-only", attachmentGuard: true, privacyModeReady: true});
         expect(normalized.friendWatch).toEqual({enabled: false, retentionDays: 30, includeDisplaySnapshot: true, digest: "daily"});
         expect(normalized.returnLaterRetentionDays).toBe(30);

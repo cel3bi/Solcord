@@ -12,11 +12,11 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 
 | Measure | Count |
 | --- | ---: |
-| Persistent tracked files | 773 |
-| Text files scanned | 760 |
+| Persistent tracked files | 774 |
+| Text files scanned | 761 |
 | Binary files classified | 13 |
-| Text lines scanned | 155,055 |
-| Custom Solcord lines | 72,673 |
+| Text lines scanned | 155,313 |
+| Custom Solcord lines | 72,891 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -39,7 +39,7 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,216 | 316.2 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,277 | 319.9 KiB |
 | 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,514 | 154.1 KiB |
 | 3 | `tests/solcord/storage-security.test.ts` | 1,751 | 105.7 KiB |
 | 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,675 | 162.4 KiB |
@@ -64,7 +64,7 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,216 | 316.2 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,277 | 319.9 KiB |
 | 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,514 | 154.1 KiB |
 | 3 | `tests/solcord/storage-security.test.ts` | 1,751 | 105.7 KiB |
 | 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,675 | 162.4 KiB |

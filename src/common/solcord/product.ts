@@ -17,7 +17,9 @@ export type SolcordVisualMode = "follow-discord" | "solcord-dark" | "solcord-lig
 export type SolcordAccent = "system" | "glacier" | "signal" | "coral" | "forest";
 export type SolcordDensity = "comfortable" | "compact";
 export type SolcordMotion = "follow-system" | "full" | "subtle" | "reduced";
-export type SolcordMessageShape = "discord" | "seamed";
+export type SolcordMessageShape = "discord" | "seamed" | "ledger" | "conversation";
+/** Research preview: "solcord" draws the Solcord shell around Discord's regions. */
+export type SolcordShell = "discord" | "solcord";
 export type SolcordSetupPreset = "recommended" | "minimal" | "power-user";
 export type SolcordPerformanceProfile = "lean" | "balanced" | "visual";
 export type SolcordLayoutRegion = "guilds" | "channels" | "members";
@@ -58,6 +60,7 @@ export interface SolcordAppearancePreferences {
     density: SolcordDensity;
     motion: SolcordMotion;
     messageShape: SolcordMessageShape;
+    shell: SolcordShell;
 }
 
 export interface SolcordSafetyPreferences {
@@ -216,10 +219,15 @@ export function resolveSolcordPerformancePolicy(profile: SolcordPerformanceProfi
     return {...base};
 }
 
+/** The shell's page hooks run only while the shell or a presentation that reads them is on. */
+export function solcordShellHooksWanted(appearance: Pick<SolcordAppearancePreferences, "shell" | "messageShape">): boolean {
+    return appearance.shell === "solcord" || appearance.messageShape === "ledger" || appearance.messageShape === "conversation";
+}
+
 export function defaultSolcordProductPreferences(): SolcordProductPreferences {
     return {
         performanceProfile: "balanced",
-        appearance: {mode: "follow-discord", accent: "glacier", density: "comfortable", motion: "follow-system", messageShape: "discord"},
+        appearance: {mode: "follow-discord", accent: "glacier", density: "comfortable", motion: "follow-system", messageShape: "discord", shell: "discord"},
         safety: {linkLens: true, domainMemory: "warn-only", attachmentGuard: true, privacyModeReady: true},
         privacy: defaultStrictPrivacyPreferences(),
         friendWatch: {enabled: false, retentionDays: 30, includeDisplaySnapshot: true, digest: "daily"},
@@ -299,7 +307,8 @@ export function normalizeSolcordProductPreferences(value: unknown): SolcordProdu
             accent: choice(appearance.accent, ["system", "glacier", "signal", "coral", "forest"] as const, "glacier"),
             density: choice(appearance.density, ["comfortable", "compact"] as const, "comfortable"),
             motion: choice(appearance.motion, ["follow-system", "full", "subtle", "reduced"] as const, "follow-system"),
-            messageShape: choice(appearance.messageShape, ["discord", "seamed"] as const, "discord")
+            messageShape: choice(appearance.messageShape, ["discord", "seamed", "ledger", "conversation"] as const, "discord"),
+            shell: choice(appearance.shell, ["discord", "solcord"] as const, "discord")
         },
         safety: {
             linkLens: safety.linkLens !== false,

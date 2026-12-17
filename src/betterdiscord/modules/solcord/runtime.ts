@@ -51,7 +51,10 @@ import {normalizeSolcordVoiceStateIds, resolveSolcordLocalVolumeAction, resolveS
 import {SolcordBaselineSuite, type SolcordBaselineSuiteStatus} from "./baseline-suite";
 import {describeSolcordStreamShieldResolution, normalizeSolcordStreamShieldSettings, SolcordStreamShieldDom, type SolcordStreamShieldResolution} from "./stream-shield";
 import {SOLCORD_V2_REPLACEMENT_MANIFEST, solcordV2ArchiveReceiptMatchesPreview, solcordV2QuarantineIdsForArchivedFiles} from "@common/solcord/v2-replacement-manifest";
-import {resolveSolcordPerformancePolicy} from "@common/solcord/product";
+import {resolveSolcordPerformancePolicy, solcordShellHooksWanted} from "@common/solcord/product";
+import SOLCORD_SHELL_CSS from "@styles/solcord-shell.css";
+import BDSettings from "@stores/settings";
+import {SolcordShellHooks, type SolcordShellHookOptions} from "./shell-hooks";
 import {planSolcordPreferenceEffects} from "@common/solcord/preference-effects";
 import {applyPrivacyProfile, boundPrivacyReceipts, createPrivacyDecisionReceipt, type SolcordPrivacyPreferences} from "@common/solcord/privacy";
 import {resolvePrivacyMethodTarget, SolcordPrivacyPolicyAdapter, type PrivacyMethodSpec} from "./privacy-policy";
@@ -381,6 +384,8 @@ class SolcordRuntimeStore extends Store {
     #nativeSuite?: SolcordNativeSuiteController;
     readonly #emptyNativeSuiteView: readonly SolcordNativeSuiteStatus[] = Object.freeze([]);
     #baselineSuite?: SolcordBaselineSuite;
+    #shellScope?: SolcordDisposalScope;
+    #shellSignature = "";
     #splitReviewOpen = false;
     #integrityQueue = Promise.resolve();
     #privateCapability?: string;
@@ -472,6 +477,7 @@ class SolcordRuntimeStore extends Store {
                 const markClean = () => JsonStore.set("misc", "solcordCrashGuard", {attempts: [], state: "clean", at: Date.now()} satisfies CrashGuardDocument);
                 this.#rootScope.listen(window, "beforeunload", markClean);
                 this.#rootScope.own(() => this.#baselineSuite?.stop(), "other");
+                this.#rootScope.own(() => this.#stopShell(), "other");
                 this.#rootScope.own(() => this.#privacyScope.dispose(), "other");
                 this.#rootScope.own(() => this.#startupPhases?.cancel(), "other");
             });
@@ -527,6 +533,7 @@ class SolcordRuntimeStore extends Store {
         await this.#startupPhases!.run("module-registry", async () => {
             this.#applyProductPresentation();
             this.#synchronizeBaselineSuite();
+            this.#synchronizeShell();
             await this.#refreshAudienceGuardStorageStatus();
             try {
                 const transactionIds = SolcordSettings.snapshot().setupTransactions.map(transaction => transaction.id);
@@ -988,6 +995,7 @@ class SolcordRuntimeStore extends Store {
         if (!this.#started) return;
         try {
             if (effects.baseline) this.#synchronizeBaselineSuite();
+            if (effects.presentation) this.#synchronizeShell();
             if (!this.#recoveryMode) {
                 if (effects.nativeSuite) this.#synchronizeCuratedAdapters();
                 else if (effects.motion) this.#synchronizeMotion();
@@ -999,6 +1007,7 @@ class SolcordRuntimeStore extends Store {
                 if (!rollbackSnapshot || !SolcordSettings.rollback(rollbackSnapshot.id)) throw new Error("The change's rollback snapshot is unavailable.");
                 this.#applyProductPresentation();
                 if (effects.baseline) this.#synchronizeBaselineSuite();
+                this.#synchronizeShell();
                 if (!this.#recoveryMode) {
                     if (effects.nativeSuite) this.#synchronizeCuratedAdapters();
                     else if (effects.motion) this.#synchronizeMotion();
@@ -1620,6 +1629,13 @@ class SolcordRuntimeStore extends Store {
         root.dataset.solcordDensity = appearance.density;
         root.dataset.solcordMotion = appearance.motion;
         root.dataset.solcordMessageShape = appearance.messageShape;
+        // Present only while the shell is on, so its rules are rejected by the ancestor filter otherwise.
+        if (appearance.shell === "solcord") root.dataset.solcordShell = "solcord";
+        else delete root.dataset.solcordShell;
+        // Set by the main process only when the window was created with a Windows 11 material.
+        const material = globalThis.process?.env?.SOLCORD_WINDOW_MATERIAL;
+        if (material === "mica" || material === "acrylic" || material === "tabbed") root.dataset.solcordWindowMaterial = material;
+        else delete root.dataset.solcordWindowMaterial;
         root.dataset.solcordPerformance = preferences.performanceProfile;
         const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
         const policy = resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs);
@@ -1653,6 +1669,50 @@ class SolcordRuntimeStore extends Store {
             : {};
         this.#baselineSuite = new SolcordBaselineSuite(adapter);
         this.#baselineSuite.start(preferences);
+    }
+
+    /** The shell's stylesheet and page hooks exist only while the shell or a presentation that reads them is on. */
+    #synchronizeShell(): void {
+        const appearance = SolcordSettings.snapshot().productPreferences.appearance;
+        const wanted = this.#started && !this.#recoveryMode && solcordShellHooksWanted(appearance);
+        // Theme Attributes (on by default) already writes data-is-self while Discord renders
+        // each message; the hooks look authors up only when it is off.
+        const themeAttributes = BDSettings.get("settings", "general", "themeAttributes") !== false;
+        const options: SolcordShellHookOptions = {regions: appearance.shell === "solcord", self: appearance.messageShape === "conversation" && !themeAttributes, time: appearance.messageShape === "ledger"};
+        const signature = wanted ? JSON.stringify(options) : "";
+        if (signature === this.#shellSignature) return;
+        this.#stopShell();
+        if (!wanted) return;
+        const scope = this.#shellScope = new SolcordDisposalScope();
+        this.#shellSignature = signature;
+        try {
+            scope.style("solcord-shell", SOLCORD_SHELL_CSS);
+            const userStore = getStore("UserStore") as {getCurrentUser?(): {id?: string;} | undefined;} | undefined;
+            const messageStore = options.self ? getStore("MessageStore") as {getMessage?(channelId: string, messageId: string): {author?: {id?: string;};} | undefined;} | undefined : undefined;
+            const routeStore = getStore("SelectedChannelStore") as {addChangeListener?(listener: () => void): void; removeChangeListener?(listener: () => void): void;} | undefined;
+            const hooks = new SolcordShellHooks(scope, {
+                currentUserId: () => userStore?.getCurrentUser?.()?.id,
+                messageAuthorId: (channelId, messageId) => messageStore?.getMessage?.(channelId, messageId)?.author?.id,
+                subscribeRoute: typeof routeStore?.addChangeListener === "function" && typeof routeStore.removeChangeListener === "function"
+                    ? listener => {
+                        routeStore.addChangeListener!(listener);
+                        return () => routeStore.removeChangeListener!(listener);
+                    }
+                    : undefined
+            }, options);
+            hooks.start();
+        }
+        catch (error) {
+            Logger.warn("Solcord", `The Solcord shell stayed off (${errorName(error)}).`);
+            this.#stopShell();
+        }
+    }
+
+    #stopShell(): void {
+        const scope = this.#shellScope;
+        this.#shellScope = undefined;
+        this.#shellSignature = "";
+        scope?.dispose();
     }
 
     #synchronizeMotion(): void {
@@ -3529,6 +3589,7 @@ class SolcordRuntimeStore extends Store {
         if (!this.#started) return;
         if (fullSynchronization) {
             this.#synchronizeBaselineSuite();
+            this.#synchronizeShell();
             this.#synchronizePrivacyPolicy();
         }
         // Settings import, setup completion, profile apply, and rollback all converge here.

@@ -20,7 +20,7 @@
         "lint": "bun run --bun eslint",
         "lint-css": "stylelint \"src/betterdiscord/styles/**/*.css\"",
         "lint-css:baseline": "bun scripts/check-css-baseline.mjs",
-        "lint-css:solcord": "stylelint src/betterdiscord/styles/index.css src/betterdiscord/styles/solcord.css src/betterdiscord/styles/solcord-ambient.css",
+        "lint-css:solcord": "stylelint src/betterdiscord/styles/index.css src/betterdiscord/styles/solcord.css src/betterdiscord/styles/solcord-ambient.css src/betterdiscord/styles/solcord-shell.css",
         "test": "bun scripts/run-tests.ts",
         "check:docs": "bun scripts/check-docs.ts",
         "audit:repo": "bun scripts/audit-solcord-repository.mjs",

@@ -61,6 +61,16 @@
                     "name": "Enable Transparency",
                     "note": "Enables the main window to be see-through (requires restart)"
                 },
+                "backgroundMaterial": {
+                    "name": "Window Material",
+                    "note": "Draws a Windows 11 material behind the window for the Solcord shell, which turns its surfaces translucent over it (requires restart)",
+                    "options": {
+                        "none": "None",
+                        "mica": "Mica",
+                        "tabbed": "Mica Alt",
+                        "acrylic": "Acrylic"
+                    }
+                },
                 "frame": {
                     "name": "Window Frame",
                     "note": "Adds the native os window frame to the main window"

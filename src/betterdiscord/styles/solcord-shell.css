@@ -1,0 +1,540 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * Solcord shell (research preview).
+ *
+ * A product layer every theme sits on. It changes the window's outline, not its
+ * palette alone, using the parts of the Solcord mark:
+ * - the tile: warm-black work surfaces stand apart on an oxidized-teal backdrop,
+ *   and every icon and avatar takes the mark's quarter-edge corner;
+ * - the cord: a thin bone cord runs down the server rail and on to your own tile in
+ *   the account dock; lists hang on cords; where you are is a teal strand (a ring
+ *   around the current server, a segment beside the current channel, the two-strand
+ *   rule under each title);
+ * - the spark: mentions are small ember tiles, never red pills.
+ *
+ * Injected only while the shell or a Solcord message presentation is on, so no
+ * rule here is evaluated otherwise. Regions come from the hooks Solcord sets
+ * (data-solcord-region, data-solcord-frame, data-solcord-self, data-solcord-time)
+ * instead of Discord's hashed classes; the few class selectors left describe rows
+ * inside a region and fall back to Discord's look when Discord renames them.
+ * Selectors end in a tag, an attribute or a single class so Chromium can file each
+ * rule under one key; no rule ends in a universal or sibling selector.
+ *
+ * Kept from 2.0.6 so nothing clips:
+ * - rules are inset shadows, never borders, so no region loses a pixel;
+ * - gaps are margins on region containers, never inside virtualized lists;
+ * - the server rail keeps Discord's own width;
+ * - focus rings inside a region are drawn inward, so its clip never cuts them.
+ *
+ * Every rule is anchored on #app-mount so it outranks a theme's own structure.
+ */
+
+/* stylelint-disable declaration-block-single-line-max-declarations, max-line-length, selector-max-compound-selectors, selector-max-id */
+
+html[data-solcord-shell="solcord"],
+html[data-solcord-message-shape="ledger"],
+html[data-solcord-message-shape="conversation"] {
+    --sc-shell-canvas: var(--solcord-shell-canvas, #0B1E1C);
+    --sc-shell-canvas-glow: var(--solcord-shell-canvas-glow, #174640);
+    --sc-shell-canvas-solid: var(--sc-shell-canvas);
+
+    /* Three surface levels: lists sit low, the conversation is the raised paper. */
+    --sc-shell-surface: var(--solcord-shell-surface, #14120F);
+    --sc-shell-paper: var(--solcord-shell-paper, #1A1714);
+    --sc-shell-raised: var(--solcord-shell-raised, #211D19);
+    --sc-shell-rule: var(--solcord-shell-rule, rgb(234 223 205 / 8%));
+    --sc-shell-rule-strong: var(--solcord-shell-rule-strong, rgb(234 223 205 / 14%));
+    --sc-shell-text: var(--solcord-shell-text, #F1EBE1);
+    --sc-shell-muted: var(--solcord-shell-muted, #AAA094);
+    --sc-shell-faint: var(--solcord-shell-faint, #8E8579);
+
+    /* Accents follow Discord's saturation setting (Accessibility > Saturation). */
+    --sc-shell-cord: oklch(from var(--solcord-shell-cord, #3FBFAE) l calc(c * var(--saturation-factor, 1)) h);
+    --sc-shell-bone: var(--solcord-shell-bone, #EADFCD);
+    --sc-shell-thread: rgb(234 223 205 / 19%);
+    --sc-shell-spark: oklch(from var(--solcord-shell-spark, #FF7440) l calc(c * var(--saturation-factor, 1)) h);
+    --sc-shell-spark-core: oklch(from var(--solcord-shell-spark-core, #FFCF8F) l calc(c * var(--saturation-factor, 1)) h);
+    --sc-shell-on-spark: #1F0D04;
+    --sc-shell-hover: rgb(234 223 205 / 5%);
+    --sc-shell-press: rgb(234 223 205 / 8%);
+
+    /* Badges and rings are cut out of whatever they sit on. */
+    --sc-shell-stroke: var(--sc-shell-surface);
+    --sc-shell-gap: var(--solcord-shell-gap, 8px);
+    --sc-shell-radius: var(--solcord-shell-radius, 12px);
+    --sc-shell-radius-control: var(--solcord-shell-radius-control, 8px);
+
+    /* Anything inside a region nests its corner inside the region's. */
+    --sc-shell-radius-inner: max(4px, calc(var(--sc-shell-radius) - 6px));
+
+    /* The Solcord tile: 15 of 60 units, a quarter of the edge. */
+    --sc-shell-tile: var(--solcord-shell-tile, 25%);
+    --sc-shell-font: "Solcord Hanken", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+
+    /* The rail is 72px wide, so its cord runs one gap plus half a rail from the left. */
+    --sc-shell-cord-x: calc(var(--sc-shell-gap) + 36px);
+}
+
+/* ================================================================== Silhouette */
+
+html[data-solcord-shell="solcord"] {
+    --font-primary: var(--sc-shell-font);
+    --font-display: var(--sc-shell-font);
+    --font-headline: var(--sc-shell-font);
+
+    /* The app frame and title bar take the backdrop's colour. Overlays keep the theme's surfaces. */
+    --background-base-lowest: var(--sc-shell-canvas-solid);
+    --app-frame-background: var(--sc-shell-canvas-solid);
+    --background-mentioned: rgb(255 116 64 / 7%);
+    --background-mentioned-hover: rgb(255 116 64 / 10%);
+    --background-modifier-hover: var(--sc-shell-hover);
+    --background-modifier-active: var(--sc-shell-press);
+}
+
+html[data-solcord-shell="solcord"] body {
+    font-family: var(--sc-shell-font);
+    background: var(--sc-shell-canvas) !important;
+}
+
+html[data-solcord-shell="solcord"] body::before { content: none !important; }
+
+/* The layout row holding every region paints one still backdrop: the oxidized teal
+ * of the Solcord tile. Only inside it do Discord's layout backgrounds turn
+ * see-through, so settings, popouts and modals keep their own opaque surfaces. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-frame="base"] {
+    --background-base-lowest: transparent;
+    --background-base-lower: transparent;
+    --background-base-low: transparent;
+    --background-primary: transparent;
+    --chat-background-default: transparent;
+
+    background: radial-gradient(110% 100% at 0% 0%, var(--sc-shell-canvas-glow), transparent 70%), var(--sc-shell-canvas) !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] {
+    --background-base-lowest: var(--sc-shell-surface);
+    --background-base-lower: var(--sc-shell-surface);
+    --background-base-low: var(--sc-shell-surface);
+    --background-primary: var(--sc-shell-surface);
+    --chat-background-default: var(--sc-shell-surface);
+    --scrollbar-thin-thumb: var(--sc-shell-thread);
+    --scrollbar-auto-thumb: var(--sc-shell-thread);
+    --scrollbar-auto-track: transparent;
+
+    overflow: clip;
+    box-sizing: border-box;
+    border: 0 !important;
+    border-radius: var(--sc-shell-radius) !important;
+    background-color: var(--sc-shell-surface) !important;
+    box-shadow: inset 0 0 0 1px var(--sc-shell-rule) !important;
+    backdrop-filter: none !important;
+}
+
+/* The conversation is the one raised paper; the lists around it sit lower. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] {
+    --background-base-lowest: var(--sc-shell-paper);
+    --background-base-lower: var(--sc-shell-paper);
+    --background-base-low: var(--sc-shell-paper);
+    --background-primary: var(--sc-shell-paper);
+    --chat-background-default: var(--sc-shell-paper);
+
+    background-color: var(--sc-shell-paper) !important;
+}
+
+/* A theme's own panel spacing gives way to the shell's. The sidebar frame carries
+ * the cord: it shows down the rail and through the gap, and ends at your own tile. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-frame="sidebar"] {
+    gap: 0 !important;
+    margin: 0 !important;
+    background: linear-gradient(var(--sc-shell-thread), var(--sc-shell-thread)) var(--sc-shell-cord-x) 0 / 1px 100% no-repeat !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-frame="chat"] { padding: 0 !important; background: transparent !important; }
+
+/* Gaps live on the region containers, so each surface stands apart on the backdrop.
+ * The rail has no panel: its tiles hang straight on the cord. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="servers"] {
+    --sc-shell-stroke: var(--sc-shell-canvas-solid);
+
+    margin: 0 0 calc(var(--custom-app-panels-height, 56px) + var(--sc-shell-gap) * 2) var(--sc-shell-gap) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] {
+    /* Only the channel list leaves the current row unfilled: the strand marks it.
+     * Settings, menus and dropdowns keep Discord's selected fill. */
+    --background-modifier-selected: transparent;
+
+    margin: 0 0 calc(var(--custom-app-panels-height, 56px) + var(--sc-shell-gap) * 2) var(--sc-shell-gap) !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"] { position: relative; margin: 0 var(--sc-shell-gap) var(--sc-shell-gap) !important; }
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] { margin: 0 0 var(--sc-shell-gap) var(--sc-shell-gap) !important; }
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="members"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="activity"] { margin: 0 var(--sc-shell-gap) var(--sc-shell-gap) !important; }
+
+/* The account dock is a raised surface beneath the rail and channels, with your
+ * own tile centred on the cord. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="account"] {
+    --sc-shell-stroke: var(--sc-shell-raised);
+
+    inset: auto var(--sc-shell-gap) var(--sc-shell-gap) var(--sc-shell-gap) !important;
+    padding-left: calc(var(--sc-shell-cord-x) - var(--sc-shell-gap) - 16px) !important;
+    background-color: var(--sc-shell-raised) !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="account"] button {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--sc-shell-radius-inner) !important;
+}
+
+/* Keyboard focus is drawn inside the region, so the region's clip never cuts it. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] a:focus-visible,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] button:focus-visible,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] [role="button"]:focus-visible,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] [role="treeitem"]:focus-visible {
+    outline: 2px solid var(--sc-shell-cord) !important;
+    outline-offset: -2px !important;
+}
+
+/* ================================================================== Titles and the two-strand rule */
+
+/* Under each title: a bone line across the surface and a teal strand under the title. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"]::after,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header::after {
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    left: 16px;
+    height: 1px;
+    content: "";
+    pointer-events: none;
+    background: rgb(234 223 205 / 22%);
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"]::before,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header::before {
+    position: absolute;
+    z-index: 1;
+    bottom: 1px;
+    left: 16px;
+    width: 56px;
+    height: 2px;
+    content: "";
+    pointer-events: none;
+    background: var(--sc-shell-cord);
+}
+
+/* Where anchor positioning exists (Discord's Chromium has it), the strand starts at
+ * the title and is exactly as long as it. */
+/* stylelint-disable property-no-unknown -- anchor-name and anchor-scope are Chromium 125+ and 131+; this linter predates them. */
+@supports (anchor-name: --solcord-title) {
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"],
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header { anchor-scope: --solcord-title; }
+
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"] h1,
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header h2 { anchor-name: --solcord-title; }
+
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"]::before,
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header::before {
+        left: anchor(--solcord-title left, 16px);
+        width: anchor-size(--solcord-title width, 56px);
+    }
+}
+/* stylelint-enable property-no-unknown */
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header { position: relative; box-shadow: none !important; }
+
+/* One type scale: caps labels 11/16, meta 12/16, lists 15/20, body 16/22, titles 17/22. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="header"] h1,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] > header h2 {
+    font-family: var(--sc-shell-font) !important;
+    font-size: 17px !important;
+    font-weight: 720 !important;
+    font-stretch: normal !important;
+    line-height: 22px;
+    letter-spacing: -0.015em !important;
+    white-space: nowrap;
+    color: var(--sc-shell-text) !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount time { font-variant-numeric: tabular-nums; }
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="members"] h3,
+html[data-solcord-shell="solcord"] #app-mount [class*="privateChannelsHeaderContainer_"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] li h3 {
+    font-family: var(--sc-shell-font) !important;
+    font-size: 11px !important;
+    font-weight: 680 !important;
+    line-height: 16px;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase;
+    color: var(--sc-shell-faint) !important;
+}
+
+/* A channel's welcome heading is the display size, with the strand under it. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] h3[data-text-variant^="heading-xxl"] {
+    padding-bottom: 10px;
+    font-family: var(--sc-shell-font) !important;
+    font-size: 28px !important;
+    font-weight: 760 !important;
+    line-height: 34px !important;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    color: var(--sc-shell-text) !important;
+    background: linear-gradient(var(--sc-shell-cord), var(--sc-shell-cord)) left bottom / 56px 2px no-repeat;
+}
+
+/* ================================================================== The tile */
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] foreignObject { mask: none !important; }
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] [class*="childWrapper_"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region] img[class*="icon_"],
+html[data-solcord-shell="solcord"] #app-mount img[class*="avatar"] {
+    border-radius: var(--sc-shell-tile) !important;
+}
+
+/* ================================================================== Server rail: tiles threaded on a cord */
+
+/* Discord's pill becomes a bone mark inside the rail: a short tile for unread, a
+ * longer one under the pointer. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="servers"] [class*="pill_"] span {
+    width: 4px !important;
+    max-height: 16px;
+    margin-left: 3px !important;
+    border-radius: 2px !important;
+    background: var(--sc-shell-bone) !important;
+}
+
+/* The current server is ringed in teal: the tile inside its frame. Under the pointer
+ * a server gets the same ring in bone. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="servers"] [class*="childWrapper_"]:hover { box-shadow: 0 0 0 2px var(--sc-shell-stroke), 0 0 0 4px rgb(234 223 205 / 30%) !important; }
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="servers"] [class*="selected_"] [class*="childWrapper_"] { box-shadow: 0 0 0 2px var(--sc-shell-stroke), 0 0 0 4px var(--sc-shell-cord) !important; }
+
+/* Mentions are the ember spark: a small tile with a warm core. */
+html[data-solcord-shell="solcord"] #app-mount [class*="numberBadge_"] {
+    border-radius: 5px !important;
+    font-family: var(--sc-shell-font);
+    font-weight: 760;
+    font-variant-numeric: tabular-nums;
+    color: var(--sc-shell-on-spark) !important;
+    background: radial-gradient(circle at 50% 35%, var(--sc-shell-spark-core), var(--sc-shell-spark) 72%) !important;
+    box-shadow: 0 0 0 2px var(--sc-shell-stroke) !important;
+}
+
+/* ================================================================== Channels: rows hang on a cord */
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] ul {
+    background: linear-gradient(var(--sc-shell-thread), var(--sc-shell-thread)) 9px 0 / 1px 100% no-repeat;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="modeSelected_"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="interactiveSelected_"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="modeUnread_"] { position: relative; }
+
+/* The current channel is a teal strand on the cord, with bright text; it is not filled. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="modeSelected_"]::before,
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="interactiveSelected_"]::before {
+    position: absolute;
+    z-index: 1;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    width: 3px;
+    content: "";
+    pointer-events: none;
+    border-radius: 2px;
+    background: var(--sc-shell-cord);
+}
+
+/* An unread channel is a bone knot on the cord. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="modeUnread_"]::before {
+    top: 50% !important;
+    left: -1px !important;
+    width: 5px !important;
+    height: 5px !important;
+    margin-top: -2.5px;
+    border-radius: 1.5px !important;
+    background: var(--sc-shell-bone) !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="modeSelected_"] [class*="name_"],
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="interactiveSelected_"] [class*="name_"] { font-weight: 650 !important; color: var(--sc-shell-text) !important; }
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="channels"] [class*="modeSelected_"] svg { color: var(--sc-shell-cord) !important; }
+
+/* ================================================================== Messages */
+
+/* Lines inside a group sit close; the space between groups carries the grouping. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] li[id^="chat-messages-"] { padding-block: 0 !important; }
+
+/* A mention is an ember spark in the gutter over a wash that fades to the right. */
+html[data-solcord-shell="solcord"] #app-mount [class*="mentioned_"] {
+    border-left: 0 !important;
+    background: linear-gradient(90deg, rgb(255 116 64 / 11%), rgb(255 116 64 / 3%) 55%, transparent) !important;
+    box-shadow: none !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [class*="mentioned_"]::before {
+    top: 10px !important;
+    bottom: auto !important;
+    left: 5px !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 2px !important;
+    background: radial-gradient(circle, var(--sc-shell-spark-core), var(--sc-shell-spark) 75%) !important;
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] [class*="username_"] { font-weight: 680; }
+
+/* The composer is a tray docked to the foot of the conversation, holding an inset
+ * field. Focus draws a teal line across the top of the tray. */
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] form {
+    padding: 10px 12px 12px !important;
+    background:
+    linear-gradient(var(--sc-shell-cord), var(--sc-shell-cord)) left top / 0 2px no-repeat,
+    var(--sc-shell-raised);
+    box-shadow: inset 0 1px 0 var(--sc-shell-rule-strong);
+    transition: background-size 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] form:focus-within { background-size: 100% 2px, auto; }
+
+html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] [class*="channelTextArea_"] {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: var(--sc-shell-radius-inner) !important;
+    background: var(--sc-shell-surface) !important;
+    box-shadow: inset 0 0 0 1px var(--sc-shell-rule-strong) !important;
+}
+
+/* Discord's in-app Reduce Motion, the system setting and Solcord's own all stop it. */
+html[data-solcord-shell="solcord"].reduce-motion #app-mount [data-solcord-region="messages"] form,
+html[data-solcord-shell="solcord"][data-solcord-reduced-motion] #app-mount [data-solcord-region="messages"] form { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-solcord-shell="solcord"] #app-mount [data-solcord-region="messages"] form { transition: none; }
+}
+
+/* ================================================================== Menus */
+
+html[data-solcord-shell="solcord"] #app-mount [role="menu"] { border-radius: 10px !important; }
+html[data-solcord-shell="solcord"] #app-mount [role="menuitem"] { border-radius: 6px !important; }
+
+/* ================================================================== Window material */
+
+/* With a Windows 11 material behind the window the backdrop is the system's: the
+ * layout row and the few containers above it turn see-through and the surfaces
+ * become translucent fills. The title bar keeps a dark fill, and settings, popouts
+ * and modals keep their own surfaces. The page itself blurs nothing. */
+html[data-solcord-shell="solcord"][data-solcord-window-material] {
+    --sc-shell-canvas: transparent;
+    --sc-shell-canvas-glow: transparent;
+    --sc-shell-canvas-solid: #0E0C0B;
+    --sc-shell-surface: rgb(17 15 13 / 60%);
+    --sc-shell-paper: rgb(24 21 18 / 70%);
+    --sc-shell-raised: rgb(31 28 24 / 78%);
+    --sc-shell-rule: rgb(255 246 232 / 10%);
+    --sc-shell-rule-strong: rgb(255 246 232 / 16%);
+}
+
+html[data-solcord-shell="solcord"][data-solcord-window-material] #app-mount [data-solcord-frame="window"],
+html[data-solcord-shell="solcord"][data-solcord-window-material] #app-mount [class*="bg_"] { background: transparent !important; }
+
+/* ================================================================== Ledger
+ * A dense, ruled log: time, name and message in three columns, every line timed,
+ * groups separated by a rule. The time comes from data-solcord-time, written on the
+ * message once per arriving row from its own datetime. */
+
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="message_"] {
+    min-height: 0 !important;
+    margin-top: 0 !important;
+    padding: 1px 16px 1px 74px !important;
+}
+
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="groupStart_"] { margin-top: 5px !important; padding-top: 6px !important; box-shadow: inset 0 1px 0 var(--sc-shell-rule); }
+
+html[data-solcord-message-shape="ledger"] #app-mount [data-solcord-time]::after {
+    position: absolute;
+    z-index: 1;
+    top: 1px;
+    left: 8px;
+    width: 54px;
+    content: attr(data-solcord-time);
+    pointer-events: none;
+    text-align: right;
+    font: 500 12px/21px var(--sc-shell-font);
+    font-variant-numeric: tabular-nums;
+    color: var(--sc-shell-faint);
+}
+
+html[data-solcord-message-shape="ledger"] #app-mount [data-solcord-time][class*="groupStart_"]::after { top: 6px; }
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="contents_"] { display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 14px; align-items: baseline; }
+
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] img[class*="avatar_"],
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="timestamp_"] { display: none !important; }
+
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="header_"] {
+    display: block;
+    grid-column: 1;
+    overflow: hidden;
+    min-width: 0;
+    text-align: right;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    line-height: 21px;
+}
+
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="messageContent_"] { grid-column: 2; font-size: 15px; line-height: 21px; }
+
+/* A reply's preview sits above the message it answers, in the message column. */
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="repliedMessage_"] { grid-column: 2; margin-bottom: 2px; }
+html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="message_"] > :not([class*="contents_"]) { margin-left: 142px; }
+
+/* A narrow conversation keeps the time gutter and puts the name above the message. */
+html[data-solcord-message-shape="ledger"] #app-mount ol[data-list-id="chat-messages"] { container: solcord-ledger / inline-size; }
+
+@container solcord-ledger (width < 640px) {
+    html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="contents_"] { grid-template-columns: minmax(0, 1fr); }
+
+    html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="header_"],
+    html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="messageContent_"] { grid-column: 1; text-align: left; }
+    html[data-solcord-message-shape="ledger"] #app-mount li[class*="messageListItem_"] [class*="message_"] > :not([class*="contents_"]) { margin-left: 0; }
+}
+
+/* ================================================================== Conversation
+ * Your own messages sit on the right in teal-tinted tiles, everyone else's on the
+ * left. Theme Attributes marks your rows (data-is-self) as Discord renders them; with
+ * it off, the shell hooks mark them (data-solcord-self) once per arriving row. */
+
+html[data-solcord-message-shape="conversation"] #app-mount li[class*="messageListItem_"] [class*="messageContent_"] {
+    display: inline-block;
+    max-width: min(66ch, 82%);
+    padding: 7px 13px;
+    border-radius: 4px var(--sc-shell-radius) var(--sc-shell-radius) var(--sc-shell-radius);
+    text-align: left;
+    background: var(--sc-shell-raised);
+    box-shadow: inset 0 0 0 1px var(--sc-shell-rule);
+}
+
+/* Your rows align right by inheritance, so only the row itself is matched. */
+html[data-solcord-message-shape="conversation"] #app-mount li[data-is-self="true"],
+html[data-solcord-message-shape="conversation"] #app-mount li[data-solcord-self] { text-align: right; }
+
+html[data-solcord-message-shape="conversation"] #app-mount li[data-is-self="true"] [class*="messageContent_"],
+html[data-solcord-message-shape="conversation"] #app-mount li[data-solcord-self] [class*="messageContent_"] {
+    border-radius: var(--sc-shell-radius) 4px var(--sc-shell-radius) var(--sc-shell-radius);
+    background: rgb(63 191 174 / 15%);
+    box-shadow: inset 0 0 0 1px rgb(63 191 174 / 32%);
+}
+
+html[data-solcord-message-shape="conversation"] #app-mount li[data-is-self="true"] img[class*="avatar_"],
+html[data-solcord-message-shape="conversation"] #app-mount li[data-is-self="true"] [class*="username_"],
+html[data-solcord-message-shape="conversation"] #app-mount li[data-solcord-self] img[class*="avatar_"],
+html[data-solcord-message-shape="conversation"] #app-mount li[data-solcord-self] [class*="username_"] { display: none !important; }

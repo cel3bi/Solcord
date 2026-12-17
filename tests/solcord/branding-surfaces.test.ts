@@ -42,7 +42,7 @@ describe("Solcord brand surfaces", () => {
         const synchronize = runtime.slice(runtime.indexOf("async #synchronizeFeatures"), runtime.indexOf("async #synchronizePowerLab"));
         expect(synchronize).toContain("const fullSynchronization = ids === FEATURE_IDS;");
         expect(synchronize).toContain("if (fullSynchronization) this.#applyProductPresentation();");
-        expect(synchronize).toMatch(/if \(fullSynchronization\) \{\s*this\.#synchronizeBaselineSuite\(\);\s*this\.#synchronizePrivacyPolicy\(\);/);
+        expect(synchronize).toMatch(/if \(fullSynchronization\) \{\s*this\.#synchronizeBaselineSuite\(\);\s*this\.#synchronizeShell\(\);\s*this\.#synchronizePrivacyPolicy\(\);/);
         expect(synchronize).toMatch(/if \(fullSynchronization\) \{\s*this\.#synchronizeCuratedAdapters\(\);\s*await this\.#synchronizePowerLab\(\);/);
         expect(styles).toContain("html[data-solcord-message-shape=\"seamed\"] #app-mount li[id^=\"chat-messages-\"]");
     });

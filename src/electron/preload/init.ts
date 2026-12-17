@@ -17,6 +17,18 @@ export default function ({enableSolcordEarlyRenderer}: PreloadInitializationOpti
         webFrame.top?.executeJavaScript(`(() => {${fs.readFileSync(path.join(__dirname, "earlyRenderer.js"), "utf8")}})()`).catch(() => {});
     }
 
+    // A window material or transparency needs the window background at alpha 0 for the
+    // window's whole life. Discord repaints it opaque whenever its theme colour changes,
+    // so only that message is rewritten, and only while the window was built see-through.
+    if (process.env.SOLCORD_WINDOW_SEE_THROUGH === "true") {
+        IPC.send = new Proxy(IPC.send, {
+            apply(target, thisArg, argArray) {
+                if (argArray[0] === "DISCORD_SETTINGS_UPDATE_BACKGROUND_COLOR") argArray[1] = "#00000000";
+                return Reflect.apply(target, thisArg, argArray);
+            }
+        });
+    }
+
     // Load Discord's original preload
     const result = runOriginalPreloadOnce(originalPreloadState, IPC.sendSync(ORIGINAL_PRELOAD_REQUEST), {
         register: preload => IPC.send(IPCEvents.REGISTER_PRELOAD, preload),

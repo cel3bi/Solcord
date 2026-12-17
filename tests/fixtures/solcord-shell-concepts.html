@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <title>Solcord shell concepts</title>
+    <!--
+        A representative Discord-shaped page with invented content. The base styles
+        approximate Discord's dark layout so the comparison has something to compare
+        against; they are not Discord's stylesheet. Query:
+          look=stock|default|shell|material   messages=discord|ledger|conversation
+        "stock" loads no Solcord CSS; "default" is Solcord 2.0.6 with its Default theme;
+        "shell" adds the Solcord shell; "material" adds a simulated Windows 11 backdrop.
+    -->
+    <script>
+        const params = new URLSearchParams(location.search);
+        window.__look = params.get("look") || "shell";
+        window.__messages = params.get("messages") || "discord";
+        if (window.__look !== "stock") {
+            document.write('<link rel="stylesheet" href="../../src/betterdiscord/styles/solcord.css">');
+            document.write('<link rel="stylesheet" href="../../assets/themes/Solcord-Default.theme.css">');
+        }
+        if (window.__look === "shell" || window.__look === "material" || window.__messages !== "discord") {
+            document.write('<link rel="stylesheet" href="../../src/betterdiscord/styles/solcord-shell.css">');
+        }
+    </script>
+    <style>
+        /* Solcord bundles Hanken Grotesk behind its own protocol; the fixture reads the same file. */
+        @font-face { font-family: "Solcord Hanken"; font-style: normal; font-weight: 100 900; src: url("../../src/betterdiscord/styles/fonts/HankenGrotesk-variable.ttf") format("truetype-variations"); }
+
+        /* Discord's own colours lose to a theme's, as they do in Discord. */
+        :where(:root) {
+            --font-primary: "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            --background-base-lowest: #121214;
+            --background-base-lower: #18181b;
+            --background-base-low: #1c1c20;
+            --background-surface-high: #232328;
+            --chat-background-default: #1a1a1e;
+            --border-subtle: #2a2a30;
+            --text-normal: #dbdee1;
+            --text-muted: #949ba4;
+            --header-primary: #f2f3f5;
+            --interactive-normal: #b5bac1;
+            --channels-default: #949ba4;
+            --background-modifier-hover: rgb(78 80 88 / 30%);
+            --background-modifier-selected: rgb(78 80 88 / 60%);
+            --background-mentioned: rgb(240 177 50 / 8%);
+            --status-danger: #f23f43;
+            --brand-500: #5865f2;
+            --custom-app-panels-height: 56px;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; }
+        body { overflow: hidden; font: 16px/1.375 var(--font-primary); color: var(--text-normal); background: var(--background-base-lowest); }
+        ul, ol { margin: 0; padding: 0; list-style: none; }
+        h1, h2, h3 { margin: 0; font-weight: 600; }
+        svg { flex: none; }
+        #app-mount { height: 100%; }
+        .appMount_a1 { display: flex; flex-direction: column; height: 100%; }
+        .titleBar_t1 { display: flex; flex: none; align-items: center; justify-content: center; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--header-primary); background: var(--background-base-lowest); }
+        .titleBar_t1 .trailing_t1 { position: absolute; right: 12px; display: flex; gap: 14px; color: var(--interactive-normal); }
+        .titleBar_t1 .title_t1 { display: flex; gap: 6px; align-items: center; }
+        .base_a1 { flex: 1; min-height: 0; }
+        .content_a1 { display: flex; height: 100%; }
+        .sidebar_s1 { position: relative; display: flex; flex: none; width: 312px; background: var(--background-base-lowest); }
+        .guilds_g1 { flex: none; width: 72px; padding-top: 4px; overflow: hidden; background: var(--background-base-lowest); }
+        .listItem_g1 { position: relative; display: flex; justify-content: center; margin: 0 0 8px; }
+        .pill_g1 { position: absolute; top: 0; left: 0; display: flex; align-items: center; width: 8px; height: 48px; }
+        .pill_g1 span { display: block; width: 8px; height: 0; margin-left: -4px; border-radius: 0 4px 4px 0; background: var(--header-primary); }
+        .listItem_g1.unread_g1 .pill_g1 span { height: 8px; }
+        .listItem_g1.selected_g1 .pill_g1 span { height: 40px; }
+        .childWrapper_g1 { display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 50%; font-size: 15px; font-weight: 600; color: #fff; }
+        .listItem_g1.selected_g1 .childWrapper_g1 { border-radius: 16px; }
+        .separator_g1 { width: 32px; height: 2px; margin: 0 auto 8px; border-radius: 1px; background: #2a2a30; }
+        .lowerBadge_g1 { position: absolute; right: 8px; bottom: -2px; }
+        .numberBadge_g1 { display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #fff; background: var(--status-danger); box-shadow: 0 0 0 3px var(--background-base-lowest); }
+        .sidebarList_c1 { display: flex; flex: 1; flex-direction: column; min-width: 0; margin-bottom: calc(var(--custom-app-panels-height) + 16px); overflow: hidden; border-radius: 8px 0 0; background: var(--background-base-lower); box-shadow: inset 1px 1px 0 var(--border-subtle); }
+        .header_c1 h2 { overflow: hidden; font-size: 16px; white-space: nowrap; text-overflow: ellipsis; }
+        .header_c1 { display: flex; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; font-size: 15px; font-weight: 600; color: var(--header-primary); box-shadow: inset 0 -1px 0 var(--border-subtle); }
+        .scroller_c1 { flex: 1; padding: 8px 8px 0 0; overflow: hidden; }
+        .containerDefault_c1 { position: relative; padding-left: 8px; }
+        .category_c1 { padding: 16px 8px 4px 16px; }
+        .category_c1 h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--channels-default); }
+        .wrapper_c1 { position: relative; }
+        .link_c1 { display: flex; gap: 6px; align-items: center; height: 34px; padding: 0 8px; border-radius: 6px; color: var(--channels-default); }
+        .modeSelected_c1 .link_c1 { color: var(--header-primary); background: var(--background-modifier-selected); }
+        .modeUnread_c1 .link_c1 { color: var(--header-primary); }
+        .modeUnread_c1::before { position: absolute; top: 13px; left: -8px; width: 4px; height: 8px; content: ""; border-radius: 0 4px 4px 0; background: var(--header-primary); }
+        .name_c1 { flex: 1; overflow: hidden; font-size: 16px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+        .voiceUser_c1 { display: flex; gap: 8px; align-items: center; height: 30px; padding: 0 8px 0 36px; font-size: 14px; color: var(--channels-default); }
+        .voiceUser_c1 img { width: 22px; height: 22px; border-radius: 50%; }
+        .channelBadge_c1 { margin-left: auto; }
+        .panels_p1 { position: absolute; right: 8px; bottom: 8px; left: 8px; display: flex; gap: 8px; align-items: center; height: var(--custom-app-panels-height); padding: 0 10px; border-radius: 8px; background: var(--background-surface-high); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+        .panels_p1 img { width: 32px; height: 32px; border-radius: 50%; }
+        .panels_p1 .who_p1 { flex: 1; min-width: 0; line-height: 1.2; }
+        .panels_p1 .who_p1 strong { display: block; font-size: 14px; color: var(--header-primary); }
+        .panels_p1 .who_p1 span { font-size: 12px; color: var(--text-muted); }
+        .panels_p1 .buttons_p1 { display: flex; gap: 14px; color: var(--interactive-normal); }
+        .page_p2 { flex: 1; min-width: 0; }
+        .chat_x1 { display: flex; flex-direction: column; height: 100%; background: var(--chat-background-default); border-top-left-radius: 0; }
+        .subtitleContainer_x1 { flex: none; background: var(--chat-background-default); box-shadow: inset 0 -1px 0 var(--border-subtle); }
+        .toolbar_x1 { display: flex; gap: 8px; align-items: center; height: 48px; padding: 0 16px; }
+        .toolbar_x1 h1 { font-size: 16px; color: var(--header-primary); }
+        .toolbar_x1 .topic_x1 { overflow: hidden; padding-left: 12px; border-left: 1px solid var(--border-subtle); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; color: var(--text-muted); }
+        .toolbar_x1 .icons_x1 { display: flex; gap: 16px; align-items: center; margin-left: auto; color: var(--interactive-normal); }
+        .toolbar_x1 .search_x1 { width: 160px; height: 26px; padding: 0 8px; border-radius: 6px; font-size: 13px; line-height: 26px; color: var(--text-muted); background: var(--background-base-lowest); }
+        .content_x1 { display: flex; flex: 1; min-height: 0; }
+        .chatContent_x1 { display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--chat-background-default); }
+        .messagesWrapper_x1 { flex: 1; min-height: 0; overflow: hidden; }
+        .scroller_x1 { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; padding-bottom: 12px; }
+        .messageListItem_x1 { position: relative; }
+        .message_x1 { position: relative; min-height: 22px; padding: 2px 48px 2px 72px; }
+        .groupStart_x1 { min-height: 44px; margin-top: 17px; }
+        .avatar_x1 { position: absolute; top: 4px; left: 16px; width: 40px; height: 40px; border-radius: 50%; }
+        .header_x1 { display: block; font-size: 16px; font-weight: 500; line-height: 22px; }
+        .header_x1 .timestamp_x1 { margin-left: 8px; }
+        .username_x1 { font-weight: 500; }
+        .timestamp_x1 { font-size: 12px; color: var(--text-muted); }
+        .timestampVisibleOnHover_x1 { position: absolute; left: 0; width: 56px; text-align: right; opacity: 0; font-size: 11px; line-height: 22px; }
+        .markup_x1 { font-size: 16px; line-height: 22px; overflow-wrap: anywhere; }
+        .mention_x1 { padding: 0 2px; border-radius: 3px; font-weight: 500; color: #c9cdfb; background: rgb(88 101 242 / 30%); }
+        .mentioned_x1 { background: var(--background-mentioned); }
+        .mentioned_x1::before { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; content: ""; background: #f0b232; }
+        .form_x1 { flex: none; padding: 0 16px 20px; }
+        .channelTextArea_x1 { display: flex; gap: 12px; align-items: center; height: 52px; padding: 0 16px; border-radius: 8px; color: var(--text-muted); background: var(--background-base-low); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+        .channelTextArea_x1 .textArea_x1 { flex: 1; font-size: 16px; }
+        .channelTextArea_x1 .buttons_x1 { display: flex; gap: 14px; }
+        .membersWrap_m1 { flex: none; width: 240px; overflow: hidden; background: var(--background-base-lower); }
+        .members_m1 { padding: 0 8px 16px; }
+        .membersGroup_m1 { padding: 24px 8px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--channels-default); }
+        .member_m1 { display: flex; gap: 12px; align-items: center; height: 44px; padding: 0 8px; border-radius: 6px; }
+        .member_m1 img { width: 32px; height: 32px; border-radius: 50%; }
+        .member_m1 .name_m1 { display: block; overflow: hidden; font-size: 15px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+        .member_m1 .subText_m1 { display: block; overflow: hidden; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; color: var(--text-muted); }
+        .member_m1.offline_m1 { opacity: 0.45; }
+        .member_m1 > div { min-width: 0; }
+        .avatarWrap_m1 { position: relative; flex: none; width: 32px; height: 32px; }
+        .avatarWrap_m1 .status_m1 { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 3px var(--background-base-lower); }
+        .status_m1.online { background: #23a55a; } .status_m1.idle { background: #f0b232; } .status_m1.dnd { background: #f23f43; }
+        .welcome_x1 { margin: 0 16px 24px; padding-top: 16px; }
+        .welcome_x1 .emptyChannelIcon_x1 { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 8px; border-radius: 50%; color: var(--header-primary); background: var(--background-base-lowest); }
+        .welcome_x1 h3 { margin: 8px 0; font-size: 32px; font-weight: 800; line-height: 40px; color: var(--header-primary); }
+        .welcome_x1 .description_x1 { color: var(--text-muted); }
+        .repliedMessage_x1 { display: flex; gap: 6px; align-items: center; overflow: hidden; margin-bottom: 2px; font-size: 14px; line-height: 18px; white-space: nowrap; color: var(--text-muted); }
+        .repliedMessage_x1 img { width: 16px; height: 16px; border-radius: 50%; }
+        .repliedMessage_x1 .repliedName_x1 { font-weight: 600; }
+        .embedWrapper_x1 { display: grid; gap: 4px; max-width: 432px; margin-top: 4px; padding: 10px 14px; border-left: 4px solid #3fbfae; border-radius: 4px; font-size: 14px; background: var(--background-secondary, #2b2d31); }
+        .embedWrapper_x1 strong { color: var(--header-primary); }
+        .typing_x1 { height: 20px; padding: 2px 4px 0; font-size: 13px; color: var(--text-muted); }
+        .typing_x1 strong { color: var(--text-normal); }
+        .folder_g1 { display: grid; grid-template-columns: repeat(2, 16px); gap: 4px; place-content: center; background: #2b2d4a; }
+        .folder_g1 i { width: 16px; height: 16px; border-radius: 50%; }
+        .button_p1 { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; color: inherit; background: transparent; }
+
+        /* Simulated Windows 11 material: in Discord the system paints this behind a
+         * transparent window; here a still wallpaper-tinted wash stands in for it. */
+        html.fixture-material, html.fixture-material body {
+            background:
+                radial-gradient(1200px 700px at 12% 0%, #3b3247 0%, transparent 60%),
+                radial-gradient(1000px 800px at 100% 100%, #1f3a3c 0%, transparent 60%),
+                #1d1b22 !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="app-mount"><div class="appMount_a1"></div></div>
+    <script>
+        const look = window.__look;
+        const presentation = window.__messages;
+        const root = document.documentElement;
+        if (look !== "stock") Object.assign(root.dataset, {solcordMode: "follow-discord", solcordDensity: "comfortable", solcordMotion: "reduced", solcordEffectiveMotion: "reduced", solcordAmbientMotion: "false"});
+        if (look === "shell" || look === "material") root.dataset.solcordShell = "solcord";
+        if (look === "material") { root.dataset.solcordWindowMaterial = "mica"; root.classList.add("fixture-material"); }
+        if (presentation !== "discord") root.dataset.solcordMessageShape = presentation;
+        // A square theme family (Threadline, Signal Block) sets the shell's shape tokens.
+        if (params.get("family") === "square") root.style.cssText = "--solcord-shell-radius: 0px; --solcord-shell-radius-control: 2px; --solcord-shell-tile: 3px;";
+
+        const tile = (text, color, size = 96) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 96 96"><rect width="96" height="96" fill="${color}"/><text x="48" y="60" font-family="Arial, sans-serif" font-size="38" font-weight="700" fill="rgba(255,255,255,0.92)" text-anchor="middle">${text}</text></svg>`)}`;
+        const people = {
+            ines: {name: "Ines Ruiz", color: "#c27c5a", role: "#e0a37f", initials: "IR"},
+            tomasz: {name: "Tomasz Wilk", color: "#5a7fc2", role: "#9ab6ea", initials: "TW"},
+            kenji: {name: "Kenji Arai", color: "#6f9a63", role: "#a7cf98", initials: "KA"},
+            mara: {name: "Mara Lind", color: "#8a6bb5", role: "#c6b0e6", initials: "ML"},
+            odile: {name: "Odile Faure", color: "#b5566b", role: "#e795a6", initials: "OF"},
+            sam: {name: "Sam Okafor", color: "#3f8f8a", role: "#86cbc4", initials: "SO"}
+        };
+        const icon = (path, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+        const hash = icon('<path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/>');
+        const speaker = icon('<path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>');
+
+        const servers = [
+            ["NW", "#3d6b8c", {selected: true}], ["Lo", "#7a4f8f", {badge: 3}], ["Pi", "#a3653b", {unread: true}], ["Gd", "#3f7d5c"],
+            ["Rx", "#8c3d4f", {badge: 12}], ["Fm", "#5a5f99"], ["Tr", "#2f6f73", {unread: true}], ["Sk", "#946b2d"],
+            ["Ob", "#4b4b57"], ["Va", "#6b3d8c", {badge: 1}], ["Hz", "#3d5a8c"], ["Cl", "#7d6a3f"]
+        ];
+        const folder = `<li class="listItem_g1"><div class="pill_g1 wrapper_g1"><span class="item_g1"></span></div><div class="childWrapper_g1 folder_g1"><i style="background:#c27c5a"></i><i style="background:#5a7fc2"></i><i style="background:#6f9a63"></i><i style="background:#b5566b"></i></div></li>`;
+        const serverItems = folder + servers.map(([text, color, flags = {}]) => `<li class="listItem_g1${flags.selected ? " selected_g1" : ""}${flags.unread ? " unread_g1" : ""}"><div class="pill_g1 wrapper_g1"><span class="item_g1"></span></div><div class="childWrapper_g1" style="background:${color}">${text}</div>${flags.badge ? `<div class="lowerBadge_g1"><div class="numberBadge_g1">${flags.badge}</div></div>` : ""}</li>`).join("");
+
+        const channel = (name, flags = {}) => `<li class="containerDefault_c1"><div class="wrapper_c1${flags.selected ? " modeSelected_c1" : ""}${flags.unread ? " modeUnread_c1" : ""}"><div class="link_c1" role="link" data-list-item-id="channels___${name}">${flags.voice ? speaker : hash}<div class="name_c1">${name}</div>${flags.badge ? `<div class="channelBadge_c1"><div class="numberBadge_g1">${flags.badge}</div></div>` : ""}</div></div></li>`;
+        const category = name => `<li class="containerDefault_c1 category_c1"><div class="mainContent_c1"><h3>${name}</h3></div></li>`;
+        const voiceUser = person => `<li class="voiceUser_c1"><img class="avatar_c1" src="${tile(person.initials, person.color)}" alt=""><span>${person.name}</span></li>`;
+        const channels = [
+            category("Information"), channel("announcements"), channel("rules-and-roles"),
+            category("Workshop"), channel("general", {unread: true}), channel("build-log", {selected: true}), channel("design-review", {badge: 2}), channel("field-notes"), channel("off-topic"),
+            category("Voice"), channel("Lounge", {voice: true}), voiceUser(people.kenji), voiceUser(people.sam), channel("Pairing", {voice: true})
+        ].join("");
+
+        let sequence = 0;
+        const message = (person, time, text, flags = {}) => {
+            sequence++;
+            const id = `chat-messages-900100-${900200 + sequence}`;
+            const self = person === people.mara ? ' data-fixture-author="self"' : "";
+            const classes = `message_x1 cozyMessage_x1 wrapper_x1${flags.start ? " groupStart_x1" : ""}${flags.mentioned ? " mentioned_x1" : ""}`;
+            const reply = flags.reply ? `<div class="repliedMessage_x1"><img class="replyAvatar_x1" src="${tile(flags.reply.person.initials, flags.reply.person.color)}" alt=""><span class="repliedName_x1" style="color:${flags.reply.person.role}">${flags.reply.person.name}</span><span>${flags.reply.text}</span></div>` : "";
+            const accessories = flags.embed ? `<div class="container_x1"><article class="embedWrapper_x1"><strong>${flags.embed.title}</strong><span>${flags.embed.text}</span></article></div>` : "";
+            const head = flags.start
+                ? `${reply}<img class="avatar_x1" src="${tile(person.initials, person.color)}" alt=""><h3 class="header_x1"><span class="headerText_x1"><span class="username_x1" style="color:${person.role}">${person.name}</span></span><span class="timestamp_x1"><time datetime="2026-12-16T10:00:00Z">Today at ${time}</time></span></h3>`
+                : `<span class="timestamp_x1 timestampVisibleOnHover_x1"><time datetime="2026-12-16T10:00:00Z">${time}</time></span>`;
+            return `<li class="messageListItem_x1" id="${id}"${self}><div class="${classes}" role="article"><div class="contents_x1">${head}<div class="markup_x1 messageContent_x1">${text}</div></div>${accessories}</div></li>`;
+        };
+        const welcome = `<li class="welcome_x1"><div class="emptyChannelIcon_x1">${icon('<path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/>', 40)}</div><h3 data-text-variant="heading-xxl/extrabold">Welcome to #build-log!</h3><div class="description_x1">This is the start of the #build-log channel. Nightly results, runner notes and release checklists.</div></li>`;
+        const messages = welcome + [
+            message(people.ines, "9:41", "Nightly 0.9.4 finished on all three runners. The Windows job is down to eleven minutes.", {start: true}),
+            message(people.ines, "9:41", "Linux arm is still the slow one; it spends four minutes restoring the cache."),
+            message(people.tomasz, "9:44", "Could we split the cache by lockfile hash? Right now every branch pulls the whole thing.", {start: true}),
+            message(people.mara, "9:46", "I can take that. I'll keep the old key as a fallback so cold branches don't regress.", {start: true}),
+            message(people.mara, "9:46", "Draft is up for review once the matrix finishes."),
+            message(people.kenji, "9:52", '<span class="mention_x1">@Mara Lind</span> the fallback key works on my fork. Cold branch went from 6:10 to 2:05.', {start: true, mentioned: true}),
+            message(people.kenji, "9:52", "Release notes for 0.9.5 are in field-notes, pinned.", {embed: {title: "Release 0.9.5", text: "Split cache keys by lockfile hash, faster Linux arm restores, two flaky tests retired."}}),
+            message(people.odile, "10:03", "Design review moved to Thursday. Bring the two header options; we'll pick one there.", {start: true, reply: {person: people.kenji, text: "Release notes for 0.9.5 are in field-notes, pinned."}}),
+            message(people.mara, "10:05", "Thursday works. Merging the cache change after lunch.", {start: true})
+        ].join("");
+
+        const member = (person, activity, offline, status = "online") => `<div class="member_m1${offline ? " offline_m1" : ""}"><div class="avatarWrap_m1"><img class="avatar_m1" src="${tile(person.initials, person.color)}" alt="">${offline ? "" : `<span class="status_m1 ${status}"></span>`}</div><div><span class="name_m1" style="color:${person.role}">${person.name}</span>${activity ? `<span class="subText_m1">${activity}</span>` : ""}</div></div>`;
+        const members = `<h3 class="membersGroup_m1">Maintainers — 2</h3>${member(people.ines, "Reviewing pull requests")}${member(people.odile, "In a call", false, "dnd")}<h3 class="membersGroup_m1">Online — 4</h3>${member(people.kenji, "Lounge")}${member(people.mara, "")}${member(people.sam, "Lounge")}${member(people.tomasz, "Editing build.yml", false, "idle")}<h3 class="membersGroup_m1">Offline — 2</h3>${member({name: "Rhea Cole", color: "#6b6b75", role: "#b5bac1", initials: "RC"}, "", true)}${member({name: "Yusuf Demir", color: "#6b6b75", role: "#b5bac1", initials: "YD"}, "", true)}`;
+
+        document.querySelector(".appMount_a1").innerHTML = `
+            <div class="titleBar_t1"><div class="title_t1">${hash}Northwind Workshop</div><div class="trailing_t1">${icon('<path d="M4 4h16v12H5.2L4 17.2V4z"/>', 18)}${icon('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4V13M12 16.5v.01"/>', 18)}</div></div>
+            <div class="base_a1"><div class="content_a1">
+                <div class="sidebar_s1">
+                    <nav class="guilds_g1 wrapper_g1" aria-label="Servers"><ul class="tree_g1"><li class="listItem_g1"><div class="pill_g1 wrapper_g1"><span class="item_g1"></span></div><div class="childWrapper_g1" style="background:#2b2d31">${icon('<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6z"/>', 22)}</div></li><li class="separator_g1"></li>${serverItems}</ul></nav>
+                    <div class="sidebarList_c1"><header class="header_c1"><h2>Northwind Workshop</h2>${icon('<path d="m6 9 6 6 6-6"/>', 18)}</header><ul class="scroller_c1">${channels}</ul></div>
+                    <section class="panels_p1"><img class="avatar_p1" src="${tile("ML", "#8a6bb5")}" alt=""><div class="who_p1"><strong>Mara Lind</strong><span>Online</span></div><div class="buttons_p1"><button class="button_p1" type="button" aria-label="Mute">${icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 18)}</button><button class="button_p1" type="button" aria-label="Deafen">${icon('<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>', 18)}</button><button class="button_p1" type="button" aria-label="User settings">${icon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 18)}</button></div></section>
+                </div>
+                <div class="page_p2"><div class="chat_x1">
+                    <section class="subtitleContainer_x1"><div class="toolbar_x1">${hash}<h1>build-log</h1><div class="topic_x1">Nightly results, runner notes and release checklists</div><div class="icons_x1">${icon('<path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/>', 20)}${icon('<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 6.5M21 20a6 6 0 0 0-4-5.6"/>', 20)}<div class="search_x1">Search</div></div></div></section>
+                    <div class="content_x1">
+                        <main class="chatContent_x1"><div class="messagesWrapper_x1"><div class="scroller_x1"><ol class="scrollerInner_x1" data-list-id="chat-messages">${messages}</ol></div></div>
+                            <form class="form_x1"><div class="channelTextArea_x1">${icon('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', 22)}<div class="textArea_x1">Message #build-log</div><div class="buttons_x1">${icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>', 20)}${icon('<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', 20)}</div></div><div class="typing_x1"><strong>Tomasz Wilk</strong> is typing…</div></form>
+                        </main>
+                        <div class="membersWrap_m1"><aside class="members_m1">${members}</aside></div>
+                    </div>
+                </div></div>
+            </div></div>`;
+
+        /* overlay=1 opens a settings layer and a popout over the base layout. Both sit
+         * outside the regions and must keep their own opaque surfaces. */
+        if (params.get("overlay") === "1") {
+            document.querySelector(".appMount_a1").insertAdjacentHTML("beforeend", `
+                <div class="layer_o1" data-fixture-overlay style="position:absolute;inset:36px 0 0;z-index:5;display:flex;background:var(--background-base-low)">
+                    <nav class="sidebarRegion_o1" data-fixture-overlay style="width:232px;padding:56px 8px 0 24px;background:var(--background-base-lowest)">${["My Account", "Profiles", "Privacy & Safety", "Devices", "Appearance", "Accessibility", "Voice & Video"].map((item, index) => `<div style="padding:7px 10px;border-radius:6px;font-size:15px;${index === 4 ? "color:var(--header-primary);background:var(--background-modifier-selected)" : "color:var(--channels-default)"}">${item}</div>`).join("")}</nav>
+                    <main class="contentRegion_o1" data-fixture-overlay style="flex:1;padding:56px 40px;background:var(--background-base-low)"><h2 style="font-size:20px;color:var(--header-primary)">Appearance</h2><p style="color:var(--text-muted);max-width:520px">Theme, density and message layout. Settings are drawn over the layout, so their surfaces must stay opaque.</p></main>
+                </div>
+                <div class="popout_o1" data-fixture-overlay style="position:absolute;z-index:6;top:180px;right:96px;width:300px;padding:16px;border-radius:8px;background:var(--background-surface-high, #232328);box-shadow:0 8px 24px rgb(0 0 0 / 40%)"><strong style="color:var(--header-primary)">Kenji Arai</strong><p style="margin:6px 0 0;color:var(--text-muted);font-size:14px">Member since March 2024</p></div>
+                <div class="menu_o1" role="menu" data-fixture-overlay style="position:absolute;z-index:7;top:300px;right:150px;width:220px;padding:6px;border-radius:6px;background:var(--background-surface-higher, #2b2b31);box-shadow:0 8px 24px rgb(0 0 0 / 40%)">${["Mark as read", "Copy link", "Mute channel", "Delete channel"].map((item, index) => `<div role="menuitem" style="padding:7px 9px;border-radius:3px;font-size:14px;${index === 1 ? "color:var(--header-primary);background:var(--background-modifier-selected)" : index === 3 ? "color:#f57d7d" : "color:var(--text-normal)"}">${item}</div>`).join("")}</div>`);
+        }
+
+        /* The same region selectors as src/betterdiscord/modules/solcord/shell-hooks.ts. */
+        const REGIONS = [
+            ["servers", 'nav[class*="guilds_"]'],
+            ["channels", '[class*="sidebarList_"]'],
+            ["account", 'section[class*="panels_"]'],
+            ["header", '[class*="subtitleContainer_"]'],
+            ["messages", 'main[class*="chatContent_"], [class*="peopleColumn_"]'],
+            ["members", '[class*="membersWrap_"]'],
+            ["activity", '[class*="nowPlayingColumn_"]']
+        ];
+        const hooked = root.dataset.solcordShell || root.dataset.solcordMessageShape;
+        if (hooked) {
+            for (const [region, selector] of REGIONS) for (const element of document.querySelectorAll(selector)) element.dataset.solcordRegion = region;
+            const sidebarFrame = document.querySelector('[data-solcord-region="servers"]').parentElement;
+            sidebarFrame.dataset.solcordFrame = "sidebar";
+            document.querySelector('[data-solcord-region="header"]').parentElement.dataset.solcordFrame = "chat";
+            const baseFrame = sidebarFrame.parentElement;
+            baseFrame.dataset.solcordFrame = "base";
+            for (let node = baseFrame.parentElement; node && node.id !== "app-mount"; node = node.parentElement) node.dataset.solcordFrame = "window";
+            // In Discord the author comes from the message store; the fixture marks it in the markup.
+            for (const row of document.querySelectorAll('li[id^="chat-messages-"][data-fixture-author="self"]')) row.dataset.solcordSelf = "";
+            // The hooks format the message's datetime; the fixture uses the time it shows.
+            if (presentation === "ledger") for (const row of document.querySelectorAll('li[id^="chat-messages-"]')) row.firstElementChild.dataset.solcordTime = row.querySelector("time").textContent.replace("Today at ", "");
+        }
+
+        const luminance = color => {
+            const [r, g, b] = color.map(value => { const channel = value / 255; return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4; });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const parse = value => { const match = value.match(/rgba?\(([^)]+)\)/); if (!match) return [0, 0, 0, 0]; const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1]; };
+        const over = (top, bottom) => top.slice(0, 3).map((value, index) => value * top[3] + bottom[index] * (1 - top[3]));
+        // The worst case for a translucent surface is a bright backdrop behind it.
+        const backdropFor = () => look === "material" ? [70, 64, 82] : [11, 10, 9];
+        const surfaceOf = element => {
+            const layers = [];
+            for (let node = element; node; node = node.parentElement) { const color = parse(getComputedStyle(node).backgroundColor); if (color[3] > 0) layers.push(color); if (color[3] >= 1) break; }
+            return layers.reverse().reduce((bottom, top) => over(top, bottom), backdropFor());
+        };
+        const contrast = (element, pseudo) => {
+            const text = parse(getComputedStyle(element, pseudo).color);
+            const background = surfaceOf(element);
+            const foreground = over(text, background);
+            const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+            return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100;
+        };
+        const clippedBy = element => {
+            const box = element.getBoundingClientRect();
+            for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+                const style = getComputedStyle(node);
+                if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+                const frame = node.getBoundingClientRect();
+                if (box.left < frame.left - 0.5 || box.right > frame.right + 0.5 || box.top < frame.top - 0.5 || box.bottom > frame.bottom + 0.5) return node.className || node.tagName;
+            }
+            return "";
+        };
+
+        addEventListener("load", async () => {
+            try {
+                await document.fonts.ready;
+                const rail = document.querySelector('nav[class*="guilds_"]');
+                // Discord's rail scrolls; only servers fully inside its visible area can be judged.
+                const railBox = rail.getBoundingClientRect();
+                const badges = [...rail.querySelectorAll('[class*="numberBadge_"]')].filter(badge => { const item = badge.closest("li").getBoundingClientRect(); return item.top >= railBox.top && item.bottom <= railBox.bottom; });
+                const clippedBadges = badges.map(clippedBy).filter(Boolean);
+                const regions = [...document.querySelectorAll("[data-solcord-region]")].map(element => element.dataset.solcordRegion);
+                const overflowingRegions = [...document.querySelectorAll("[data-solcord-region]")].filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.dataset.solcordRegion);
+                const samples = {
+                    messageText: contrast(document.querySelector('[class*="messageContent_"]')),
+                    channelName: contrast(document.querySelector('[class*="modeSelected_"] [class*="name_"]')),
+                    idleChannel: contrast(document.querySelectorAll('[class*="link_"] [class*="name_"]')[2]),
+                    timestamp: contrast(document.querySelector('[class*="header_"] time')),
+                    memberActivity: contrast(document.querySelector('[class*="subText_"]')),
+                    composer: contrast(document.querySelector('[class*="textArea_"]'))
+                };
+                // Ledger draws each line's time in the gutter from data-solcord-time.
+                if (presentation === "ledger") samples.ledgerTime = contrast(document.querySelector("[data-solcord-time]"), "::after");
+                const fontFamily = getComputedStyle(document.querySelector('[class*="messageContent_"]')).fontFamily;
+                const hookedExpected = hooked ? ["servers", "channels", "account", "header", "messages", "members"] : [];
+                // Overlays must never turn see-through, whatever the shell does to the layout behind them.
+                const overlays = [...document.querySelectorAll("[data-fixture-overlay]")].map(element => ({name: element.className, alpha: parse(getComputedStyle(element).backgroundColor)[3]}));
+                const overlaysOpaque = overlays.every(overlay => overlay.alpha === 1);
+                const regionsPass = hookedExpected.every(region => regions.includes(region));
+                const selfRows = document.querySelectorAll("li[data-solcord-self]").length;
+                const contrastPass = samples.messageText >= 4.5 && samples.channelName >= 4.5 && samples.idleChannel >= 4.5 && samples.composer >= 4.5 && samples.timestamp >= 4.5 && samples.memberActivity >= 4.5 && (samples.ledgerTime === undefined || samples.ledgerTime >= 4.5);
+                const result = {
+                    look, presentation, railWidth: rail.getBoundingClientRect().width, badges: badges.length, clippedBadges, regions, overflowingRegions, selfRows,
+                    documentOverflow: document.documentElement.scrollWidth > innerWidth, contrast: samples, contrastPass, fontFamily,
+                    overlays, overlaysOpaque,
+                    pass: overlaysOpaque && Math.round(rail.getBoundingClientRect().width) === 72 && !clippedBadges.length && !overflowingRegions.length && regionsPass && contrastPass && document.documentElement.scrollWidth <= innerWidth
+                };
+                document.body.dataset.fixtureResult = btoa(JSON.stringify(result));
+            }
+            catch (error) {
+                document.body.dataset.fixtureError = btoa(String(error && error.stack || error));
+            }
+        });
+    </script>
+</body>
+</html>

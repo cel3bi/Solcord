@@ -74,6 +74,7 @@ const DefaultSettings = [
         shown: false,
         settings: [
             {type: "switch", id: "transparency", value: false},
+            {type: "dropdown", id: "backgroundMaterial", value: "none", options: [{value: "none"}, {value: "mica"}, {value: "tabbed"}, {value: "acrylic"}], hidden: process.platform !== "win32"},
             {type: "switch", id: "removeMinimumSize", value: false},
             {type: "switch", id: "frame", value: false},
             // MacOS exclusive

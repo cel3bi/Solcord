@@ -1,98 +1,147 @@
 # Distinct UI research
 
-Research branch `research/distinct-ui`, started after 2.0.6. The goal is a Solcord that reads as its own product at a glance, without giving back any of 2.0.6's performance, clipping or privacy work.
+Research branch `research/distinct-ui`, started after 2.0.6. The goal is a Solcord that reads as its own product at a glance, without giving back any of 2.0.6's performance, clipping or privacy work. A second goal came from the owner during the work: read other projects' code in full and learn what would make Solcord more stable, faster, better looking and better featured.
 
 ## Why this branch exists
 
 The owner's verdict on 2.0.6: the interface is not distinct enough from Discord, especially next to other open-source Discord UI projects. A live check on the owner's PC agreed:
 
 - With the Default theme on, Solcord changes accents, selection tint, motion and the Control Center, but keeps Discord's silhouette, typeface use, surfaces and layout. At a glance it is Discord with an ember highlight.
-- The V2 themes ([theme system](../V2_THEME_SYSTEM.md)) vary geometry and rails, but every one of them deliberately preserves Discord's shell so that selector drift falls back safely. That restraint is right for safety and wrong for identity.
-- 2.0.6 fixed the clipping that earlier attempts at stronger theming caused (row boxes on outer rows, borders on the 72px rail, margins inside fixed-height lists). A new direction must not reintroduce it.
+- The V2 themes ([theme system](../V2_THEME_SYSTEM.md)) vary geometry and rails, but every one deliberately preserves Discord's shell so that selector drift falls back safely. That restraint is right for safety and wrong for identity.
+- 2.0.6 fixed the clipping that earlier attempts at stronger theming caused (row boxes on outer rows, borders on the 72px rail, margins inside fixed-height lists). A new direction must not bring it back.
 
-## What distinctive projects do
+## The concepts
 
-A survey of 15 actively maintained projects (December 2026; sources below) found eight strategies:
+Rendered from `tests/fixtures/solcord-shell-concepts.html` (a Discord-shaped page with invented content; Discord's own colours lose to a theme's, as they do in Discord) by `node scripts/render-solcord-shell-concepts.mjs`. Every capture publishes its own checks: the server rail keeps 72px, no visible badge is clipped, no region overflows, overlays stay opaque, and message text, channel names, timestamps, member activity, the composer and Ledger's times all meet 4.5:1 contrast. All 15 captures pass.
 
-| Strategy | Examples | Runtime cost | Fragility |
+| | |
+| --- | --- |
+| ![Discord as it ships](shell-concepts/shell-stock-1366x768.png) Discord as it ships | ![Solcord 2.0.6 with its Default theme](shell-concepts/shell-current-default-1366x768.png) Solcord 2.0.6, Default theme |
+| ![Solcord shell](shell-concepts/shell-rules-1366x768.png) **Concept A: the Solcord shell** | ![Solcord shell with a Windows 11 material](shell-concepts/shell-material-1366x768.png) **Concept B: with a Windows 11 material** |
+| ![Ledger](shell-concepts/shell-ledger-1366x768.png) **Concept C1: Ledger** | ![Conversation](shell-concepts/shell-conversation-1366x768.png) **Concept C2: Conversation** |
+| ![Square theme family](shell-concepts/shell-rules-square-1366x768.png) The shell in a square theme family | ![Settings and menus over the shell](shell-concepts/shell-rules-overlay-1366x768.png) Settings, a popout and a menu over the shell |
+
+Full size: ![Solcord shell at 1920x1080](shell-concepts/shell-rules-1920x1080.png)
+
+### Concept A: the Solcord shell
+
+A product layer every theme sits on, built from the parts of the Solcord mark:
+
+- **The tile.** Warm-black work surfaces stand apart on an oxidized-teal backdrop (the mark's tile colour), separated by 8px gaps and 1px inset rules. Three surface levels: lists sit low, the conversation is the raised paper, the composer tray and account dock are raised. Every server icon and avatar takes the mark's quarter-edge corner.
+- **The cord.** A thin bone cord runs down the server rail (which has no panel: its tiles hang on the cord) and on through the gap to your own tile in the account dock. The current server is ringed in teal; the current channel is a teal strand on the channel list's cord; unread channels are bone knots on it. Under each title runs the two-strand rule: a bone line across, with a teal strand exactly as long as the title (anchor positioning, with a fixed fallback).
+- **The spark.** Mention counts are small ember tiles with a warm core instead of red pills, and a mention is an ember spark in the gutter over a wash that fades to the right.
+- **Type.** Hanken Grotesk throughout, one scale: caps labels 11/16, meta 12/16, lists 15/20, body 16/22, titles 17/22, a channel's welcome heading 28/34 with the strand under it. Tabular figures for times and counts.
+- **Composer.** A tray docked to the foot of the conversation holding an inset field; focus draws a teal line across the top of the tray (the shell's one transition, off under Discord's Reduce Motion, the system setting and Solcord's own).
+- **Accessibility.** Accents follow Discord's saturation setting; focus rings inside a region are drawn inward so the region's clip never cuts them; the channel list alone leaves the current row unfilled, so settings, menus and dropdowns keep Discord's selected fill.
+
+### Concept B: Windows 11 material
+
+The same shell with Mica, Mica Alt or Acrylic drawn by the system behind the window. The layout row and the few containers above it turn see-through and the surfaces become translucent fills; the page blurs nothing. The title bar, settings, popouts and modals keep opaque surfaces. A Window Material setting sits next to Transparency (Windows 11 22H2 or later, applies after a restart). Discord repaints its window background opaque whenever its theme colour changes, so while a material or transparency is on, the preload rewrites that one message to keep the background at alpha 0 (the fix BetterDiscord upstream uses). The window stays non-`transparent`, which Electron 38 and later support for materials on frameless windows, so maximise, snap and resize behave normally.
+
+### Concept C: message presentations
+
+- **Ledger:** a dense, ruled log. Time, name and message in three columns, every line timed from the message's own datetime, groups separated by a rule, replies above the message they answer. Under 640px it keeps the time gutter and puts the name above the message.
+- **Conversation:** your own messages on the right in teal-tinted tiles, everyone else's on the left.
+
+Both work with or without the shell (Message shape setting).
+
+## How it is built
+
+- `src/betterdiscord/styles/solcord-shell.css`: injected only while the shell or a presentation is on, so nothing is evaluated otherwise. Every rule is gated by an attribute on `<html>`, anchored on `#app-mount` (so it outranks a theme's structure) and ends in a tag, an attribute or one class, so Chromium files it under one key. No rule ends in a universal or sibling selector; no `:has()`; no animation; no `backdrop-filter`; no URLs.
+- `src/betterdiscord/modules/solcord/shell-hooks.ts`: writes `data-solcord-region` on the region containers (servers, channels, account, header, messages, members, activity), `data-solcord-frame` on the containers around them (sidebar, chat, the layout row that paints the backdrop, and the window chain made see-through only under a material), and `data-solcord-time` on each message (Ledger). Conversation reads Theme Attributes' `data-is-self`, written while Discord renders each message; the hooks write `data-solcord-self` only when Theme Attributes is off. One childList observer with no attribute observation, frame-batched; regions are rescanned only after a route change or when a region container itself arrives or leaves. In 2.1.0 the hooks join Solcord's single shared page observer (see the stable branch below).
+- Preferences: `appearance.shell` (`discord` or `solcord`) and two new message shapes (`ledger`, `conversation`). The runtime injects the stylesheet and starts the hooks only while one of them is on.
+- Window material: `window.backgroundMaterial` (none, Mica, Acrylic), Windows 11 22H2 or later, set at window construction; the renderer learns what the window actually got.
+- Tests: `tests/solcord/shell-hooks.test.ts` covers region, frame, self and time marking, teardown, idle-off, preferences, the material gate, and the stylesheet's budgets (gating, class-selector count per gate, no animation, blur, URLs or broad `:has()`, never in the always-on sheet).
+
+## Measurements
+
+`bun scripts/benchmark-solcord-shell.ts <dir> <runs>` runs the real hooks (bundled from source) in an owned headless Chromium under the same churn as 2.0.6's style benchmark (image swaps, presence text, selection classes, arriving messages, unread pills; 400 frames), against Solcord 2.0.6 as shipped on the same page.
+
+The first draft of the shell cost seven times 2.0.6's style recalculation. Bisecting found one rule, `h1 + *` (a universal rightmost selector with a sibling combinator), responsible for about 1,000 ms of it; complex `:is()` lists at the rightmost position were most of the rest. Both are gone.
+
+Median of 15 interleaved runs, 400 frames each, against Solcord 2.0.6 as shipped on the same page:
+
+| Variant | Style recalculation | Total task time | Hooks per frame |
 | --- | --- | --- | --- |
-| Recolor through tokens | Catppuccin, DiscordRecolor, Vencord ClientTheme | None | Low; Discord's token set changes only at refreshes |
-| Separate panels on a backdrop | midnight, system24, Discord+ | Low with flat fills and borders | Medium: every region container is listed; gaps push badges toward clip edges |
-| Wallpaper and translucency | ClearVision (alpha fills), Frosted Glass and Translucence (heavy `backdrop-filter`) | Low with alpha fills; high with blur | Medium to high |
-| Transplant a design language | Material Discord, Fluent, system24 | Medium to high (Material is 625 KB) | High; Fluent stalled after Discord's 2025 refresh |
-| Move regions | Horizontal Server List, OldCord | Low (rotate) to high (grid rewrite, 117 `:has()`) | High where virtualized scrollers change geometry |
-| Re-skin messages | bubbles (Material), left/right via `data-is-self` (MomoTalk), dense log (system24) | Low to medium | Medium |
-| Restore an older era | OldCord, DTM-16 | High (images, `:has()`) | High |
-| Change window chrome | midnight controls, Vesktop/Vencord Mica and Acrylic | None when native | Low |
+| 2.0.6 (no shell) | 104.4 ms | 1,146.7 ms | — |
+| Shell | 109.6 ms (+5.0%) | 1,136.8 ms (−0.9%) | 0.013 ms |
+| Shell + Ledger | 107.7 ms (+3.2%) | 1,174.8 ms (+2.5%) | 0.022 ms |
+| Shell + Conversation | 113.7 ms (+8.9%) | 1,150.8 ms (+0.4%) | 0.015 ms |
 
-The two most-starred themes change the window's outline first: separate panels on a contrasting backdrop. Palette-only themes keep the stock look; OldCord shows the reverse, where layout alone makes it read as a different app.
+Every variant stays within the budget of 10% style recalculation over 2.0.6; the spread between single runs is about ±25%, so differences of a few percent are within noise. Ledger's layout costs about 0.25 ms more per frame (its grid), which is the one cost to watch when it is built for 2.1.0.
 
-## What makes a Discord theme read as its own product
+## What other projects do
 
-1. A new silhouette: separate work surfaces on a backdrop, not one continuous Discord shell.
-2. One non-default typeface used throughout.
-3. One shape rule with no exceptions.
-4. One signature component Discord does not have.
-5. One committed surface model: rules, shadows or glass, not a mix.
+### The survey
 
-## Constraints Solcord keeps
+Six reviewers read 30 repositories in full (core code and every stylesheet; for large plugin collections, every plugin listed and the relevant ones read in full). Clones were read only; nothing was run. Licences decided what may be adapted: Solcord is Apache-2.0 and takes only ideas from GPL, LGPL, AGPL, OSL and unlicensed code.
 
-- **No idle cost.** No animation on persistent UI, no per-frame work, no `backdrop-filter` on large surfaces, no `:has()` outside sheets injected only while their feature runs. 2.0.6 measured 12 idle wake-ups a minute with every feature on; the new look adds none.
-- **No clipping.** Insets come from container padding, never margins or minimum heights inside virtualized lists; the server rail keeps Discord's width; badge and pill fixtures stay in the UI suite.
-- **Survives Discord's class churn.** Identity lives in tokens and in hooks Solcord emits, not in hundreds of hashed class selectors. midnight, system24, Catppuccin and OldCord all broke on Discord's 2025 refresh and settings redesign.
-- **Ports forward.** Discord's Phoenix client has no CSS; its theming is tokens plus a few stable element IDs. A token-first identity carries over; a selector-heavy one does not.
-- **Original and private.** No copied code or look from the surveyed projects, no remote fonts or images. Hanken Grotesk is already bundled.
+| Project | Licence | What Solcord learned |
+| --- | --- | --- |
+| Vencord, Equicord | GPL-3.0 | See "Client mods" below |
+| BetterDiscord (upstream) | Apache-2.0 | Live window-material switching; see "Client mods" |
+| moonlight | LGPL-3.0 (MIT mappings) | Record adapters that never matched; crash-screen attribution; event-driven update attach |
+| Replugged | MIT | Rewrite only modules a patch changes; data attributes from React props instead of observers; per-start timeouts; live Mica |
+| shelter | CC0 | Flux interceptors; automatic cleanup of a plugin's side effects; one observer service; sentinel elements for re-injection |
+| Vesktop | GPL-3.0 | Mica needs the background kept at alpha 0 for the window's whole life; merge Chromium feature switches; WebRTC IP policy |
+| Legcord | OSL-3.0 | Hung-renderer handling; NEL/Report-To header removal |
+| OpenAsar | AGPL-3.0 | `/metrics` and main-process Sentry are not blocked by Solcord; event-driven update attach |
+| arRPC | MIT | Local Rich Presence as a server is not worth it inside Discord; presence controls are |
+| Dorion | GPL-3.0 | "Make local copy" for themes that need remote fonts or images |
+| midnight-discord | MIT | `::selection` on every element slows channel switches; class-drift checker; sentinel colours |
+| system24 | MIT | Discord's virtualized lists assume fixed row heights |
+| ClearVision v7 | Apache-2.0 | One semantic class map; Discord's saturation setting |
+| Translucence, Material Discord | MIT (manifest) | Concentric radii, grouped-card joins; what not to do (universal text-shadow, 355 `:has()`, 512 remote SVGs) |
+| catppuccin | MIT | One palette-to-token map; Solcord's themes miss whole token families |
+| oldcord | MIT | Discord's design-system attributes survive class rerolls; root `:has()` costs 90-100% CPU |
+| HorizontalServerList | MIT | A rail-on-top variant in 15 rules |
+| discord-plus | MIT | Discord's in-app Reduce Motion class; accent as inputs |
+| Nocturnal, Neutron | Proprietary | Ideas only; an infinite pulse on unread dots breaks idle budgets |
+| Frosted Glass | MIT | "Fake frost": blur a still image once, never live content |
+| DevilBro plugins and BDFDB | GPL-2.0 | Exact class resolution that fails closed; features users love; anti-patterns (global createElement hook, app remounts, polling) |
+| Zere's plugins | MIT-style, no sublicense | In-page Sentry shutdown; permissions from Discord's own spec |
+| Strencher's plugins | No licence | Two-step module lookups; platform indicators; dispatcher interceptor for typing |
+| Zerthox's plugins | MIT | Volume units; abortable lazy waits; unwrap components before matching |
 
-## Proposed direction: the Solcord shell
+### Findings that apply to Solcord, by area
 
-A product layer that every theme sits on, rather than one more theme:
+**Bugs in Solcord found by the survey (to fix on the stable branch, each verified first):**
+- Notification Review dispatches Discord's local `BULK_ACK` event only (`runtime.ts` around line 3296); read state may never reach Discord's servers or other devices.
+- Pinned DMs sets `style.order` on visible rows (`native-suite.ts` around line 1775); in a list that is not a flex container that moves nothing, and rows scrolled out of view cannot move.
+- Audio Console passes a percentage to `setLocalVolume`, which takes Discord's internal amplitude, and assumes the current volume is 100.
+- Complete Timestamps replaces children of React-owned `<time>` elements, so React's later updates go to detached nodes.
+- The composer counter reads `innerText` on every keystroke against a fixed 2,000 limit, miscounting mention and emoji markup.
+- Compact density shrinks member, friend and channel rows that Discord's virtualized lists position at fixed heights (`solcord.css`), which can leave gaps or push rows off screen.
 
-- **Silhouette.** The server rail, channel list, chat and member list become separate inset work surfaces on a warm-black backdrop, separated by 8px gaps and 1px rules, with no drop shadows. The account panel docks to the channel surface. Insets come from padding on the region containers only.
-- **Type.** Hanken Grotesk for every interface string, tabular figures for times and counts.
-- **Shape.** One radius for surfaces and one for controls, set per theme family (square for Threadline and Signal Block, soft for the rest), with no exceptions.
-- **Signature component: the cord.** A two-tone thread (oxidized teal over warm bone, from the mark) marks the current server, channel and DM and continues into the chat header, so where you are reads as one line through the app. Mentions get the ember spark from the mark instead of Discord's red pill.
-- **Surface model.** Rules only by default. On Windows 11, an optional OS material behind translucent alpha surfaces using Electron's `backgroundMaterial`. The material is drawn by the system, so the page pays nothing, and Solcord already owns window construction.
-- **Semantic hooks.** Solcord sets `data-solcord-region` on the five region containers and `data-solcord-self` on the owner's messages, once per route change and per arriving row. Themes then style regions and message sides through stable hooks instead of hashed classes or `:has(rect[fill])`.
-- **Message presentations.** Two choices: Ledger (dense, ruled, timestamps in a gutter) and Conversation (the owner's messages on the right, using `data-solcord-self`).
+**Privacy gaps:** `/api/v*/metrics` and `*.discord.com/error-reporting-proxy/*` are not blocked; crash reporting matches only `store` and `envelope` on two Sentry hosts and misses `/minidump/` and US-region ingest; Sentry's console wrappers keep running in the page; Discord's client-mod detector looks for `window.BdApi`; `NEL` and `Report-To` headers are honoured; under Strict Privacy, WebRTC in Activities can see LAN addresses.
 
-## Guardrails and budgets
+**Performance:** under Strict Privacy every Flux dispatch goes through a Patcher `instead` hook that filters three arrays per call (use Discord's dispatcher interceptor instead, and pre-split the Patcher's lists); the early preload re-parses and re-evaluates every Discord module; five page-wide observers exist where the rule is one; store-change listeners run a full sync per store per dispatch during calls; the startup theme audit hashes all 11 themes on every launch; the Discord-update watch polls every 60 seconds; every theme matches `::selection` on every element.
 
-- Style-churn benchmark: style recalculation at most 10% above 2.0.6 (114 ms over 400 frames).
-- Page-churn benchmark: Solcord work at most 1.0 ms per frame.
-- Idle: no new timers, listeners that fire without input, or running animations.
-- Selectors: the shell adds at most 40 class-based selectors; everything else uses tokens and Solcord's hooks.
-- Live acceptance at 100%, 125%, 150% and 200% Windows scaling with populated DMs, a busy server, voice, modals, settings, popouts and the Control Center.
+**Stability:** count patch failures into Plugin Doctor's quarantine and wrap patched React output in an error boundary; sweep a plugin's leftover patches, styles and subscriptions after `stop()`; harden webpack search (reject catch-all Proxy exports, remember failed lookups, unwrap memo and forwardRef before matching, abort lazy waits on stop); record adapters that never matched in Drift Radar; detect a hung renderer and offer "reload with plugins paused"; merge Chromium feature switches into Discord's list instead of replacing it; theme Discord's pop-out windows.
+
+**Look:** the shell above; a shared token contract so every theme covers Discord's control, message, mention, icon, feedback and brand-ramp tokens; Discord's saturation setting, in-app Reduce Motion and Nitro client themes honoured by every theme.
+
+**Features users love that Solcord lacks** (all must fit the privacy rules and the idle budget): platform indicators, staff and top-role badges, an effective-permissions viewer, a media inspector, message quick actions, presence controls (allow, pause or scrub Rich Presence per app), a free accent picker, a local wallpaper blurred once, a per-server hue for the cord, folder tools, saved messages, a local word filter, and a privacy ledger showing what Strict Privacy dropped.
 
 ## Plan
 
-1. **This branch:** add the region and self hooks behind a flag; build three rendered concepts in the controlled UI fixtures (shell with rules, shell with Windows 11 material, Ledger vs Conversation), each with fixture screenshots and benchmark numbers.
-2. **Owner choice:** pick a direction from the rendered concepts.
-3. **Build:** implement the chosen shell across all eleven themes, re-run the soak, churn benchmarks and live checks, and ship it as 2.1.0.
+1. **This branch:** the shell, hooks, presentations, material setting, fixture, render script, benchmark and tests (done); concept renders for the owner's choice (above).
+2. **Stable branch (`fix/2.0.7`, from `main`):** the survey's fixes that do not depend on the shell, each with tests, a fresh soak and the release benchmarks; shipped as 2.0.7 after the owner's OK. It covers: the privacy gaps (metrics, Discord's crash-report relay, every Sentry host and native crash dumps, Sentry's console wrappers); Discord's dispatcher interceptor for running games instead of patching every dispatch; the Patcher's per-call filtering; one shared page observer for every feature; Call Context bursts coalesced per frame; Theme Attributes' message grouping keyed (upstream's fix); Discord's costly `:has(.gameOption_…)` rule removed (upstream's fix); compact density no longer resizing virtualized rows; `:root::selection` in every theme; Discord's in-app Reduce Motion honoured; Pinned DMs reordering Discord's own DM order; Complete Timestamps leaving React's text node in place; Audio Console volumes in Discord's own units with the current value read back; Notification Review finding every unread channel and thread; menus with function children patched (upstream's fix); webpack search rejecting catch-all proxies, with cached fiber and store lookups; the split review closing on route change without polling; a prompt when Discord stops responding; Chromium feature lists merged instead of replaced.
+3. **Later, each needing a live measurement or an owner decision:** evaluating only the Discord modules a lookup needs at startup (BetterDiscord's preload re-evaluates every module, and plugins may rely on it); event-driven reattachment after Discord updates instead of the 60-second check; theming Discord's pop-out windows; a shared token contract across the eleven themes; per-plugin cleanup after `stop()` and patch-failure counting in Plugin Doctor; Fake Deafen's labels read from Discord's translations instead of English text.
+4. **Owner choice:** pick the shell direction (A or B), the message presentations to offer, and the features to build first.
+5. **2.1.0:** the chosen shell across all eleven themes on the shared token contract; one page-observer service for the shell and every feature; Control Center controls for the shell; live acceptance at 100%, 125%, 150% and 200% Windows scaling with populated DMs, a busy server, voice, modals, settings, popouts and the Control Center.
 
 ## Questions for the owner
 
-- How far should the silhouette go: inset surfaces only, or also a docked account panel and a Solcord title strip?
-- Should the Windows 11 material backdrop be on by default where available?
-- Ledger, Conversation, or both?
+- Concept A or B as the default look (B only where Windows 11 supports it)?
+- Ledger, Conversation, or both as offered message presentations?
+- Which three features should come first?
 
 ## Sources
 
 - Discord 2025 desktop refresh: https://discord.com/blog/player-release-q12025
 - Discord settings redesign: https://discord.com/blog/discord-update-november-6-2025-changelog
-- Phoenix early access: https://www.macrumors.com/2026/12/10/discord-rebuilt-app/ and Phoenix theme files: https://github.com/refact0r/midnight-discord/tree/master/phoenix
-- midnight: https://github.com/refact0r/midnight-discord (breakage: issues 197, 359, 362, 473)
-- system24: https://github.com/refact0r/system24 (selector benchmark: https://github.com/refact0r/system24/commit/1407818c0d5602a3bdbad4ce82d2e7198fefd9dc; lag: issues 162, 163, 194)
-- ClearVision v7: https://github.com/ClearVision/ClearVision-v7
-- Frosted Glass: https://github.com/DiscordStyles/FrostedGlass
-- Translucence: https://github.com/CapnKitten/Translucence
-- Material Discord: https://github.com/CapnKitten/Material-Discord
-- Discord+: https://github.com/PlusInsta/discord-plus
-- Nocturnal: https://github.com/xcruxiex/themes
-- OldCord: https://github.com/milbits/oldcord (issues 326, 330, 388)
-- Catppuccin: https://github.com/catppuccin/discord
-- Horizontal Server List: https://github.com/DiscordStyles/HorizontalServerList
-- Vencord ThemeAttributes and ClientTheme: https://github.com/Vendicated/Vencord/tree/main/src/plugins
-- Vesktop window settings: https://github.com/Vencord/Vesktop/blob/main/src/shared/settings.d.ts
-- `backdrop-filter` cost: https://groups.google.com/a/chromium.org/g/blink-dev/c/GRl1_Qy97jM
+- Phoenix early access: https://www.macrumors.com/2026/12/10/discord-rebuilt-app/
+- Repositories surveyed (all December 2026): https://github.com/Vendicated/Vencord, https://github.com/Equicord/Equicord, https://github.com/BetterDiscord/BetterDiscord, https://github.com/moonlight-mod/moonlight, https://github.com/replugged-org/replugged, https://github.com/uwu/shelter, https://github.com/Vencord/Vesktop, https://github.com/Legcord/Legcord, https://github.com/GooseMod/OpenAsar, https://github.com/OpenAsar/arrpc, https://github.com/SpikeHD/Dorion, https://github.com/refact0r/midnight-discord, https://github.com/refact0r/system24, https://github.com/ClearVision/ClearVision-v7, https://github.com/CapnKitten/Translucence, https://github.com/CapnKitten/Material-Discord, https://github.com/catppuccin/discord, https://github.com/milbits/oldcord, https://github.com/DiscordStyles/HorizontalServerList, https://github.com/PlusInsta/discord-plus, https://github.com/xcruxiex/themes, https://github.com/DiscordStyles/FrostedGlass, https://github.com/mwittrien/BetterDiscordAddons, https://github.com/zerebos/BetterDiscordAddons, https://github.com/Strencher/BetterDiscordStuff, https://github.com/Zerthox/BetterDiscord-Plugins
+- Electron window materials: https://www.electronjs.org/docs/latest/api/browser-window and https://electronjs.org/docs/latest/tutorial/custom-window-styles
 - `:has()` invalidation: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:has
-- Electron `backgroundMaterial`: https://www.electronjs.org/docs/latest/api/browser-window

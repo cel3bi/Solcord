@@ -11,6 +11,8 @@ import {installPreloadAssignmentPolicy, preloadTrustRoot} from "./preload-policy
 import {ORIGINAL_PRELOAD_REQUEST} from "../../preload/original-preload";
 import * as IPCEvents from "@common/constants/ipcevents";
 import {isProxy} from "util/types";
+import {windowMaterial} from "./window-material";
+
 
 // const EDITOR_URL_REGEX = /^betterdiscord:\/\/editor\/(?:custom-css|(theme|plugin)\/([^/]+))\/?/;
 
@@ -81,10 +83,25 @@ class BrowserWindow extends electron.BrowserWindow {
 
             // Don't allow just "truthy" values
             const shouldBeTransparent = BetterDiscord.getSetting("window", "transparency");
-            if (typeof (shouldBeTransparent) === "boolean" && shouldBeTransparent) {
+            const transparent = typeof (shouldBeTransparent) === "boolean" && shouldBeTransparent;
+            if (transparent) {
                 options.transparent = true;
                 options.backgroundColor = "#00000000";
             }
+
+            // A Windows 11 system material behind the window (22H2 and later). The system
+            // draws it, so the page pays nothing; the renderer learns what the window got.
+            const material = windowMaterial(BetterDiscord.getSetting("window", "backgroundMaterial"));
+            if (material) {
+                // Since Electron 38 a material works on a frameless window that is not
+                // `transparent`, which keeps maximise, snap and resize behaving normally.
+                options.backgroundMaterial = material;
+                options.backgroundColor = "#00000000";
+                process.env.SOLCORD_WINDOW_MATERIAL = material;
+            }
+            else {delete process.env.SOLCORD_WINDOW_MATERIAL;}
+            // The preload keeps Discord from repainting this window opaque.
+            process.env.SOLCORD_WINDOW_SEE_THROUGH = String(Boolean(material) || transparent);
 
             const inAppTrafficLights = Boolean(BetterDiscord.getSetting("window", "inAppTrafficLights") ?? false);
             options.frame = Boolean(BetterDiscord.getSetting("window", "frame") ?? options.frame ?? true);
