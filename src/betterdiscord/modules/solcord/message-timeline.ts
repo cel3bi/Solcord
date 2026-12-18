@@ -378,6 +378,17 @@ export function channelIsInTimelineScope(channel: {id?: unknown; type?: unknown;
     return policy.scope === "selected-channels" && policy.serverChannelIds.includes(id);
 }
 
+/**
+ * "full" saves every message seen (DMs, group DMs and added server channels).
+ * "changes" saves a server message only when it is deleted or edited, taken
+ * from the copy Discord already loaded just before the change.
+ */
+export function timelineChannelScope(channel: {id?: unknown; type?: unknown; guild_id?: unknown;} | undefined, policy: SolcordTimelinePolicy): "full" | "changes" | undefined {
+    if (channelIsInTimelineScope(channel, policy)) return "full";
+    if (!policy.enabled || !policy.serverChanges || !channel || !safeId(channel.id) || !safeId(channel.guild_id)) return;
+    return "changes";
+}
+
 export function normalizeTimelineEvent(value: unknown): TimelineEvent | undefined {
     if (!value || typeof value !== "object") return;
     const candidate = value as Record<string, unknown>;

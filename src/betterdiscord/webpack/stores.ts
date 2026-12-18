@@ -8,15 +8,23 @@ let Flux: {Store: FluxStoreConstructor;} | undefined;
 // Flux stores are singletons for the life of the page. Lookups used to scan every
 // registered store (calling getName() on each) on every call, many times a second.
 const storeCache = new Map<string, FluxStore>();
+// A miss is remembered with the number of stores registered at the time; it is
+// trusted only until Discord registers another store.
+const storeMisses = new Map<string, number>();
 export function getStore(name: StoreNameType): FluxStore | undefined {
     const cached = storeCache.get(name);
     if (cached) return cached;
     if (!Flux) Flux = getModule(m => m.Store?.getAll, {firstId: 311907, cacheId: "core-stores-Flux"});
-    const store = Flux
-        ? Flux.Store.getAll().find((candidate: any) => candidate.getName() === name)
+    const registered = Flux ? Flux.Store.getAll() : undefined;
+    if (registered && storeMisses.get(name) === registered.length) return undefined;
+    const store = registered
+        ? registered.find((candidate: any) => candidate.getName() === name)
         : getModule<FluxStore>(Filters.byStoreName(name));
-    // Only hits are kept: a store Discord has not registered yet may appear later.
-    if (store) storeCache.set(name, store);
+    if (store) {
+        storeCache.set(name, store);
+        storeMisses.delete(name);
+    }
+    else if (registered) {storeMisses.set(name, registered.length);}
     return store ?? undefined;
 }
 

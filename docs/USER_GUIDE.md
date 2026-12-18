@@ -50,7 +50,7 @@ Consent, compatibility, enabled state, and storage durability are different fact
 
 ## Privacy-sensitive features
 
-Friend Watch, Message History, private notes, Audience Guard, and experiments require their own opt-in. Check retention and clear/export controls before enabling history. [How Message History works](MESSAGE_HISTORY.md).
+Friend Watch, private notes, Audience Guard, and experiments require their own opt-in. Message History is on by default; check its retention and clear/export controls, or turn it off. [How Message History works](MESSAGE_HISTORY.md).
 
 **Privacy Mode** (Privacy & Safety) hides server, channel, and DM names on your own screen before you share it. Turn on **Privacy Mode tools** first; then choose what to hide and use Ctrl + Alt + Shift + S to switch it on or off.
 

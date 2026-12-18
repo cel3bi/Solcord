@@ -18,10 +18,11 @@ import MessageTimelinePanel from "./timeline";
 import PrivacyProtectionPanel from "./privacy";
 import {CatalogBrowser, CuratedAddonSet} from "./addon-catalog";
 import {SOLCORD_ADDON_PRESENTATION, SOLCORD_POWER_LAB} from "./catalog";
-import {findSolcordWorkspaces, isSolcordTranslationLanguage, normalizeSolcordMediaShelfUrl, normalizeSolcordTranslationEndpoint, prioritizeSolcordPulse, resolveSolcordPerformancePolicy, SOLCORD_PERFORMANCE_POLICIES, SOLCORD_WORKSPACES, type SolcordAppearancePreferences, type SolcordMediaKind, type SolcordPerformanceProfile, type SolcordProductPreferences, type SolcordWorkspaceId} from "@common/solcord/product";
+import {findSolcordWorkspaces, isSolcordTranslationLanguage, normalizeSolcordMediaShelfUrl, normalizeSolcordTranslationEndpoint, prioritizeSolcordPulse, resolveSolcordPerformancePolicy, solcordReducedMotionRequested, SOLCORD_PERFORMANCE_POLICIES, SOLCORD_WORKSPACES, type SolcordAppearancePreferences, type SolcordMediaKind, type SolcordPerformanceProfile, type SolcordProductPreferences, type SolcordWorkspaceId} from "@common/solcord/product";
 import {isSolcordBuiltInAddon, SOLCORD_CLEAN_ROOM_BUILTIN_ADDONS, solcordBuiltInCapability, solcordNativeSuiteFeatureForAddon, type SolcordProviderMigrationPlan} from "@common/solcord/builtin-addons";
 import {SOLCORD_V2_REPLACEMENT_MANIFEST} from "@common/solcord/v2-replacement-manifest";
 import {presentSolcordChannelGlance, type SolcordChannelGlancePresentation} from "@common/solcord/chat-output";
+import type {SolcordRelationshipConfidence, SolcordRelationshipSource} from "@common/solcord/friend-watch";
 import {scrollSolcordSettingsTarget} from "./scroll-owner";
 import SolcordSwitch from "./switch";
 import PreferenceSlider from "./slider";
@@ -30,6 +31,7 @@ import PreferenceTextField from "./text-field";
 import ActionButton from "./action-button";
 import DraftNumberField from "./number-field";
 import {SolcordActionErrorContext, useSolcordAction, useSolcordResultScope, useSolcordWrite} from "./use-action";
+import {solcordCount} from "@common/solcord/plural";
 
 const {useEffect, useRef, useState} = React;
 
@@ -39,6 +41,13 @@ const WORKSPACE_GROUPS: ReadonlyArray<{label: string; ids: SolcordWorkspaceId[];
     {label: "Features", ids: ["privacy", "chat", "history", "voice", "friends"]},
     {label: "System", ids: ["extensions", "recovery"]}
 ];
+
+/** Where a relationship change came from, in plain words. */
+const RELATIONSHIP_ORIGIN: Record<SolcordRelationshipSource, (confidence: SolcordRelationshipConfidence) => string> = {
+    "confirmed-owner-action": () => "Done by you",
+    "observed-store-transition": confidence => confidence === "unknown" ? "Seen in Discord; cause not shown" : "Seen in Discord",
+    "reconciliation": () => "Checked when Discord loaded"
+};
 
 function timestamp(value?: number | string): string {
     if (!value) return "never";
@@ -125,14 +134,14 @@ function PluginRecovery() {
     if (!needsReview && !quarantined.length) {
         return <Section title="Plugin Doctor">
             <div className="solcord-all-clear" role="status"><strong>All clear</strong><span>Reviewed files match and no addon is quarantined.</span></div>
-            {archivedProviders.length > 0 && <details className="solcord-secondary-tools"><summary>{archivedProviders.length} superseded provider record(s) archived</summary><p>The old plugin source files are outside the loader. Their settings and private data remain preserved for rollback.</p></details>}
-            {requestedUnavailable.length > 0 && <details className="solcord-secondary-tools"><summary>{requestedUnavailable.length} optional catalog request(s) saved</summary><p>These community files are not installed or running. Their saved choices are preserved; Solcord built-ins do not need them.</p></details>}
+            {archivedProviders.length > 0 && <details className="solcord-secondary-tools"><summary>{solcordCount(archivedProviders.length, "superseded provider record")} archived</summary><p>The old plugin source files are outside the loader. Their settings and private data remain preserved for rollback.</p></details>}
+            {requestedUnavailable.length > 0 && <details className="solcord-secondary-tools"><summary>{solcordCount(requestedUnavailable.length, "optional catalog request")} saved</summary><p>These community files are not installed or running. Their saved choices are preserved; Solcord built-ins do not need them.</p></details>}
             <details className="solcord-secondary-tools"><summary>Technical details</summary><dl className="solcord-facts"><div><dt>Verified files</dt><dd>{state.integrity.summary.match}</dd></div><div><dt>Optional files absent</dt><dd>{state.integrity.summary.missing}</dd></div></dl></details>
         </Section>;
     }
     return <Section title="Plugin Doctor" summary="Installed files, failures, and recovery.">
         <div className="solcord-health-strip" aria-label="Plugin Doctor summary"><span><strong>{state.integrity.summary.match}</strong> verified</span><span><strong>{needsReview}</strong> need review</span><span><strong>{quarantined.length}</strong> quarantined</span></div>
-        {requestedUnavailable.length > 0 && <p className="solcord-callout"><strong>{requestedUnavailable.length} saved catalog request(s) are not installed.</strong> They remain optional and off because their review or dependency gate is incomplete. Solcord built-ins do not require community plugin files.</p>}
+        {requestedUnavailable.length > 0 && <p className="solcord-callout"><strong>{solcordCount(requestedUnavailable.length, "saved catalog request", undefined, "are")} not installed.</strong> They remain optional and off because their review or dependency gate is incomplete. Solcord built-ins do not require community plugin files.</p>}
         {quarantined.length ? <div className="solcord-recovery-list">
             {quarantined.map(record => <div className="solcord-recovery-row" key={record.addonId}>
                 <div><strong>{record.addonId}</strong><p>{record.quarantineReason}</p><small>Quarantined {timestamp(record.quarantinedAt)}</small></div>
@@ -140,7 +149,7 @@ function PluginRecovery() {
             </div>)}
         </div> : <p className="solcord-empty">No addon is quarantined.</p>}
         {retryStatus && <p role="status" className="solcord-import-status">{retryStatus}</p>}
-        {archivedProviders.length > 0 && <details className="solcord-secondary-tools"><summary>{archivedProviders.length} superseded provider record(s) archived</summary><p>The old plugin source files are outside the loader. Their settings and private data remain preserved for rollback.</p></details>}
+        {archivedProviders.length > 0 && <details className="solcord-secondary-tools"><summary>{solcordCount(archivedProviders.length, "superseded provider record")} archived</summary><p>The old plugin source files are outside the loader. Their settings and private data remain preserved for rollback.</p></details>}
         {visibleIntegrity.length ? <div className="solcord-ledger" aria-label="Add-on integrity requiring review">
             {visibleIntegrity.map(record => <div className="solcord-ledger-row" key={`${record.kind}-${record.name}`}><strong>{record.name}</strong><span>{record.kind} · {record.status}</span><code>{record.reviewedSha256.slice(0, 12)}…{record.installedSha256 ? ` / ${record.installedSha256.slice(0, 12)}…` : ""}</code></div>)}
             {state.integrity.records.filter(record => record.status !== "match" && record.status !== "missing").length > visibleIntegrity.length && <p className="solcord-empty">Showing the first {visibleIntegrity.length} path-free attention records. Sanitized diagnostics contain the complete bounded status list.</p>}
@@ -170,7 +179,7 @@ function ProfilesAndHistory() {
             const stops = [...executionPlan.disablePlugins, ...executionPlan.disableThemes];
             const startList = starts.length ? starts.map(fileName => `• ${fileName}`).join("\n") : "• none";
             const stopList = stops.length ? stops.map(fileName => `• ${fileName}`).join("\n") : "• none";
-            if (!window.confirm(`Third-party execution confirmation\n\nApplying this profile will start ${executionPlan.enablePlugins.length} plugin file(s) now. Enabled plugins execute third-party code in Discord. It will also enable ${executionPlan.enableThemes.length} theme file(s) and stop or disable ${stops.length} file(s).\n\nFiles to start or enable (${starts.length}):\n${startList}\n\nFiles to stop or disable (${stops.length}):\n${stopList}\n\nContinue with these exact files?`)) return;
+            if (!window.confirm(`Third-party execution confirmation\n\nApplying this profile will start ${solcordCount(executionPlan.enablePlugins.length, "plugin file")} now. Enabled plugins execute third-party code in Discord. It will also enable ${solcordCount(executionPlan.enableThemes.length, "theme file")} and stop or disable ${solcordCount(stops.length, "file")}.\n\nFiles to start or enable (${starts.length}):\n${startList}\n\nFiles to stop or disable (${stops.length}):\n${stopList}\n\nContinue with these exact files?`)) return;
         }
         const applied = await SolcordRuntime.applyProfile(selected.id, executionPlan);
         setImportStatus(applied ? `${selected.name} applied with a rollback snapshot.` : `${selected.name} was not fully applied. Solcord attempted recovery; review the current addon and module states before retrying.`);
@@ -627,7 +636,7 @@ function NativeSuiteAccountPanel({scope, state}: {scope: NativeSuiteScope; state
     const volume = () => {
         try {
             const activeController = requireController();
-            const preview = activeController.previewLocalVolume(audioUserId.trim(), 100, audioPercent);
+            const preview = activeController.previewLocalVolume(audioUserId.trim(), activeController.currentLocalVolume(audioUserId.trim()), audioPercent);
             if (!window.confirm(`Set local playback for user •${preview.userId.slice(-4)} to ${preview.targetPercent}%? This changes only what you hear.`)) return;
             activeController.applyReviewedLocalVolume();
             setActionStatus("Reviewed local playback volume applied.");
@@ -712,9 +721,9 @@ function NativeSuiteAccountPanel({scope, state}: {scope: NativeSuiteScope; state
                 setActionStatus("Nothing to review in the already-loaded notification state. No confirmation opened and no read state changed.");
                 return;
             }
-            if (!window.confirm(`Mark ${preview.count} reviewed ${notificationScope} notification item(s) as read? This changes account read state and cannot be undone by Solcord.`)) return;
+            if (!window.confirm(`Mark ${preview.count} reviewed ${notificationScope} notification ${preview.count === 1 ? "item" : "items"} as read? This changes account read state and cannot be undone by Solcord.`)) return;
             activeController.applyReviewedNotifications(preview.id);
-            setActionStatus(`${preview.count} reviewed notification item(s) were marked read.`);
+            setActionStatus(`${solcordCount(preview.count, "reviewed notification item", undefined, "were")} marked read.`);
         }
         catch (error) {setActionStatus(error instanceof Error ? error.message : "Notification Review stayed unavailable.");}
     };
@@ -817,7 +826,7 @@ function NativeSuiteAccountPanel({scope, state}: {scope: NativeSuiteScope; state
         const [status, result] = await Promise.all([SolcordRuntime.localIdentityNotesStatus(), SolcordRuntime.readLocalIdentityNotes()]);
         setIdentityNotes(result.notes);
         setIdentityPersistent(status.persistent && result.persistent && result.complete);
-        setActionStatus(result.complete ? `${result.notes.length} account-private note(s) loaded locally.` : "Local Identity Notes stayed unavailable; no private content was exposed.");
+        setActionStatus(result.complete ? `${solcordCount(result.notes.length, "account-private note")} loaded locally.` : "Local Identity Notes stayed unavailable; no private content was exposed.");
     };
     const saveIdentityNote = async () => {
         try {
@@ -883,7 +892,7 @@ function NativeSuiteAccountPanel({scope, state}: {scope: NativeSuiteScope; state
                 <details className="solcord-secondary-tools"><summary>Timestamp surfaces</summary><div className="solcord-control-grid">
                     {([["chat", "Chat"], ["embeds", "Embeds"], ["markup", "Timestamp markup"], ["auditLogs", "Audit logs"], ["chatTooltips", "Chat tooltips"], ["editedTooltips", "Edited tooltips"], ["markupTooltips", "Markup tooltips"]] as const).map(([key, label]) => <label key={key}><span>{label}</span><SolcordSwitch label={label} checked={nativePreferences.timestamps[key]} onChange={value => updateNativePreferences({...nativePreferences, timestamps: {...nativePreferences.timestamps, [key]: value}})} /></label>)}
                 </div></details>
-                <textarea value={composerDraft} maxLength={64000} placeholder="Review a draft locally before sending" aria-label="Draft to review locally" onChange={event => {setComposerDraft(event.currentTarget.value); setComposerProof(undefined); setActionStatus("Draft changed. Review again for updated counts and warnings.");}} /><div className="solcord-actions"><ActionButton onClick={reviewComposer}>Review draft</ActionButton></div>{composerProof?.reviewedDraft === composerDraft && <div className="solcord-native-preview" role="status" aria-live="polite"><p><strong>{composerProof.characterCount.toLocaleString()} characters</strong><span>{composerProof.partCount} guarded part(s)</span></p>{composerProof.warnings.length ? composerProof.warnings.map(warning => <p key={warning}>{warning}</p>) : <p>No broad-mention, length, or unclosed-code-block warnings found.</p>}</div>}
+                <textarea value={composerDraft} maxLength={64000} placeholder="Review a draft locally before sending" aria-label="Draft to review locally" onChange={event => {setComposerDraft(event.currentTarget.value); setComposerProof(undefined); setActionStatus("Draft changed. Review again for updated counts and warnings.");}} /><div className="solcord-actions"><ActionButton onClick={reviewComposer}>Review draft</ActionButton></div>{composerProof?.reviewedDraft === composerDraft && <div className="solcord-native-preview" role="status" aria-live="polite"><p><strong>{composerProof.characterCount.toLocaleString()} characters</strong><span>{solcordCount(composerProof.partCount, "guarded part")}</span></p>{composerProof.warnings.length ? composerProof.warnings.map(warning => <p key={warning}>{warning}</p>) : <p>No broad-mention, length, or unclosed-code-block warnings found.</p>}</div>}
                 <div className="solcord-catalog-tools"><label>Local date and time<input type="datetime-local" value={timeValue} onChange={event => setTimeValue(event.currentTarget.value)} /></label><label>Discord display style<select value={timeStyle} onChange={event => setTimeStyle(event.currentTarget.value as typeof timeStyle)}><option value="F">Full date and time</option><option value="f">Short date and time</option><option value="R">Relative</option><option value="D">Long date</option><option value="d">Short date</option><option value="T">Time with seconds</option><option value="t">Short time</option></select></label></div><div className="solcord-inline-field"><ActionButton disabled={!timeValue} onClick={composeTime}>Generate timestamp</ActionButton>{timeMarkup && <><output>{timeMarkup}</output><ActionButton onClick={() => navigator.clipboard?.writeText(timeMarkup).then(() => setActionStatus("Reviewed timestamp copied. Solcord did not insert or send it."))}>Copy</ActionButton></>}</div>
             </div></details>}
             {scope === "voice" && available("audio-console") && <details><summary>Audio Console</summary><div className="solcord-inline-field"><input value={audioUserId} inputMode="numeric" maxLength={20} placeholder="Discord user ID" aria-label="Audio Console user ID" onChange={event => setAudioUserId(event.currentTarget.value.replace(/\D/g, ""))} /><input type="number" min="0" max="200" value={audioPercent} aria-label="Local volume percent" onChange={event => setAudioPercent(Math.max(0, Math.min(200, Number(event.currentTarget.value))))} /><ActionButton disabled={!audioReadiness.ready} onClick={volume}>Review and apply</ActionButton></div><p className="solcord-key-hint">{audioReadiness.detail}</p></details>}
@@ -943,14 +952,14 @@ function AccessibilityControls() {
 function PerformanceProfileControls() {
     const preferences = useStateFromStores(SolcordSettings, () => SolcordSettings.slice("productPreferences"));
     const profile = preferences.performanceProfile;
-    const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const reducedByOs = solcordReducedMotionRequested();
     const policy = resolveSolcordPerformancePolicy(profile, preferences.appearance.motion, reducedByOs);
     const setProfile = useSolcordWrite((performanceProfile: SolcordPerformanceProfile) => SolcordRuntime.setProductPreferences({...SolcordSettings.slice("productPreferences"), performanceProfile}));
     return <Section title="Performance profile" summary="Choose how much background work and motion Solcord may use.">
         <div className="solcord-segmented" role="radiogroup" aria-label="Solcord performance profile">
             {(Object.keys(SOLCORD_PERFORMANCE_POLICIES) as SolcordPerformanceProfile[]).map(id => <button key={id} type="button" role="radio" aria-checked={profile === id} onClick={() => setProfile(id)}><strong>{id[0].toUpperCase() + id.slice(1)}</strong><small>{SOLCORD_PERFORMANCE_POLICIES[id].description}</small></button>)}
         </div>
-        <dl className="solcord-facts solcord-policy-facts"><div><dt>Effective motion</dt><dd>{policy.effectiveMotion}</dd></div><div><dt>Performance sampling</dt><dd>no faster than every {policy.sampleSeconds} seconds</dd></div><div><dt>Ambient accents</dt><dd>{policy.ambientEffects ? "available" : "off"}</dd></div><div><dt>Windows reduced motion</dt><dd>{reducedByOs ? "honored" : "not requested"}</dd></div></dl>
+        <dl className="solcord-facts solcord-policy-facts"><div><dt>Effective motion</dt><dd>{policy.effectiveMotion.charAt(0).toUpperCase() + policy.effectiveMotion.slice(1)}</dd></div><div><dt>Performance sampling</dt><dd>No faster than every {policy.sampleSeconds} seconds</dd></div><div><dt>Ambient accents</dt><dd>{policy.ambientEffects ? "Available" : "Off"}</dd></div><div><dt>Windows reduced motion</dt><dd>{reducedByOs ? "Honored" : "Not requested"}</dd></div></dl>
     </Section>;
 }
 
@@ -989,11 +998,11 @@ function BaselineToolsPanel() {
             <label><span><strong>Cross-platform Autoscroll</strong><small>Middle-click a scrollable Discord region; release the middle button or press Escape to stop.</small></span><SolcordSwitch label="Enable Cross-platform Autoscroll" checked={baseline.crossPlatformAutoscroll} onChange={value => update({crossPlatformAutoscroll: value})} /></label>
             <label><span><strong>Message Link Preview</strong><small>Preview Discord message links only when the exact message is already loaded. No history fetch.</small></span><SolcordSwitch label="Enable Message Link Preview" checked={baseline.messageLinkPreview} onChange={value => update({messageLinkPreview: value})} /></label>
         </div>
-        <details className="solcord-media-shelf"><summary>Media Shelf <small>{baseline.mediaShelf.length} saved reference(s)</small></summary><p>Keep bounded labels for Discord CDN GIF, sticker, or emoji links. Files are never downloaded in the background.</p><div className="solcord-catalog-tools"><label>Label<input value={mediaLabel} maxLength={64} onChange={event => setMediaLabel(event.currentTarget.value)} /></label><label>Kind<select value={mediaKind} onChange={event => setMediaKind(event.currentTarget.value as SolcordMediaKind)}><option value="gif">GIF</option><option value="sticker">Sticker</option><option value="emoji">Emoji</option></select></label><label>Discord CDN URL<input type="url" value={mediaUrl} onChange={event => setMediaUrl(event.currentTarget.value)} /></label></div><div className="solcord-actions"><ActionButton disabled={!mediaUrl.trim()} onClick={addMedia}>Save local reference</ActionButton></div>{baseline.mediaShelf.length > 0 && <div className="solcord-media-list">{baseline.mediaShelf.map(item => <div key={item.id}><span><strong>{item.label}</strong><small>{item.kind} · {new URL(item.url).hostname}</small></span><ActionButton onClick={() => navigator.clipboard?.writeText(item.url)}>Copy URL</ActionButton><ActionButton tone="danger" onClick={() => {
+        <details className="solcord-media-shelf"><summary>Media Shelf <small>{solcordCount(baseline.mediaShelf.length, "saved reference")}</small></summary><p>Keep bounded labels for Discord CDN GIF, sticker, or emoji links. Files are never downloaded in the background.</p><div className="solcord-catalog-tools"><label>Label<input value={mediaLabel} maxLength={64} onChange={event => setMediaLabel(event.currentTarget.value)} /></label><label>Kind<select value={mediaKind} onChange={event => setMediaKind(event.currentTarget.value as SolcordMediaKind)}><option value="gif">GIF</option><option value="sticker">Sticker</option><option value="emoji">Emoji</option></select></label><label>Discord CDN URL<input type="url" value={mediaUrl} onChange={event => setMediaUrl(event.currentTarget.value)} /></label></div><div className="solcord-actions"><ActionButton disabled={!mediaUrl.trim()} onClick={addMedia}>Save local reference</ActionButton></div>{baseline.mediaShelf.length > 0 && <div className="solcord-media-list">{baseline.mediaShelf.map(item => <div key={item.id}><span><strong>{item.label}</strong><small>{item.kind} · {new URL(item.url).hostname}</small></span><ActionButton onClick={() => navigator.clipboard?.writeText(item.url)}>Copy URL</ActionButton><ActionButton tone="danger" onClick={() => {
                 const mediaShelf = SolcordSettings.slice("productPreferences").baseline.mediaShelf;
                 return update({mediaShelf: mediaShelf.filter(candidate => candidate.id !== item.id)});
             }}>Remove</ActionButton></div>)}</div>}</details>
-        <p className="solcord-key-hint">Runtime: {state.runtime.active ? `${state.runtime.enabled.join(", ")} active · ${Object.values(state.runtime.resources).reduce((sum, value) => sum + value, 0)} owned resources.` : "all adapters idle."} Media Shelf keeps {baseline.mediaShelf.length} local reference(s) and runs no Discord adapter. {state.runtime.unavailable.join(" ")}</p>
+        <p className="solcord-key-hint">Runtime: {state.runtime.active ? `${state.runtime.enabled.join(", ")} active · ${Object.values(state.runtime.resources).reduce((sum, value) => sum + value, 0)} owned resources.` : "all adapters idle."} Media Shelf keeps {solcordCount(baseline.mediaShelf.length, "local reference")} and runs no Discord adapter. {state.runtime.unavailable.join(" ")}</p>
         {status && <p role="status" className="solcord-import-status">{status}</p>}
     </Section>;
 }
@@ -1297,8 +1306,8 @@ function SessionPulse({openWorkspace, openSetup}: {openWorkspace(workspace: Solc
         ...(state.activity?.status === "attention" ? [{id: "activity", priority: 85, tone: "attention" as const, label: "Activity Bridge needs review", detail: "A Discord change affected Activities. Open it to see what still works.", action: "Inspect Activity Bridge"}] : []),
         ...(drift?.status === "failed" || drift?.status === "quarantined" ? [{id: "drift", priority: 80, tone: "attention" as const, label: "A Discord update changed something Solcord uses", detail: drift.detail, action: "Open diagnostics"}] : []),
         ...(state.document.onboarding.status === "pending" ? [{id: "setup", priority: 75, tone: "attention" as const, label: "Finish setup", detail: "Your saved setup is ready to continue. Nothing has changed yet.", action: "Continue"}] : []),
-        ...(state.dueReminders ? [{id: "return-later", priority: 65, tone: "attention" as const, label: "Return Later is due", detail: `${state.dueReminders} local reminder(s) are ready.`, action: "Review reminders"}] : []),
-        ...(state.relationshipChanges ? [{id: "friend-watch", priority: 60, tone: "ok" as const, label: "Relationship history updated", detail: `${state.relationshipChanges} local change(s)`, action: "Open People"}] : [])
+        ...(state.dueReminders ? [{id: "return-later", priority: 65, tone: "attention" as const, label: "Return Later is due", detail: `${solcordCount(state.dueReminders, "local reminder", undefined, "are")} ready.`, action: "Review reminders"}] : []),
+        ...(state.relationshipChanges ? [{id: "friend-watch", priority: 60, tone: "ok" as const, label: "Relationship history updated", detail: `${solcordCount(state.relationshipChanges, "local change")}`, action: "Open People"}] : [])
     ]);
     const signals = attentionSignals.length ? attentionSignals : [{id: "healthy", priority: 1, tone: "ok" as const, label: "All clear", detail: "Nothing needs your attention. Use the search above to jump to any setting."}];
     return <Section title="Right now">
@@ -1341,12 +1350,12 @@ function ProviderMigrationStatus() {
     const reviewedFiles = [...eligible.map(entry => entry.fileName), ...(dependency ? [dependency.fileName] : [])];
     const apply = async (confirmedPlan: SolcordProviderMigrationPlan) => {
         const files = [...confirmedPlan.entries.map(entry => entry.fileName), ...(dependency ? [dependency.fileName] : [])].join(", ");
-        if (!window.confirm(`Replace ${confirmedPlan.entries.length} duplicate plugin provider(s)? Solcord will verify the replacements, move only these reviewed files to a timestamped rollback archive, and preserve their private data. BDFDB retires last only if no remaining addon uses it: ${files}`)) return;
+        if (!window.confirm(`Replace ${solcordCount(confirmedPlan.entries.length, "duplicate plugin provider")}? Solcord will verify the replacements, move only these reviewed files to a timestamped rollback archive, and preserve their private data. BDFDB retires last only if no remaining addon uses it: ${files}`)) return;
         setBusy(true);
         setStatus("Verifying replacements and preparing the rollback archive…");
         try {
             const result = await SolcordRuntime.finishSetup(state.draft, confirmedPlan);
-            setStatus(`Migration ${result.transactionId} completed. ${confirmedPlan.entries.length} exact duplicate file(s) moved to the rollback archive.`);
+            setStatus(`Migration ${result.transactionId} completed. ${solcordCount(confirmedPlan.entries.length, "exact duplicate file")} moved to the rollback archive.`);
         }
         catch {setStatus("Migration stopped safely. A file, adapter, or sealed preview changed; existing plugin files and enabled states were restored.");}
         finally {setBusy(false);}
@@ -1369,7 +1378,7 @@ function ProviderMigrationStatus() {
             <div><strong>{eligible.length}</strong><span>ready to replace</span></div>
             {dependency && <div><strong>1</strong><span>dependency rechecked last</span></div>}
         </div>
-        <details className="solcord-secondary-tools solcord-provider-files"><summary>Review backup and rollback plan</summary><p>{reviewedFiles.length ? reviewedFiles.join(", ") : "No duplicate currently has a verified replacement."}</p><small>Solcord rechecks this reviewed list immediately before it acts, starts every replacement first, and moves only matching source files into a timestamped rollback archive outside the plugin scan directory. Private databases and settings stay untouched. BDFDB is rechecked and retires last only when no remaining addon uses it.</small>{held.length > 0 && <p>{held.length} duplicate file(s) remain owner-managed because their replacement is off, unsupported, or still needs consent.</p>}</details>
+        <details className="solcord-secondary-tools solcord-provider-files"><summary>Review backup and rollback plan</summary><p>{reviewedFiles.length ? reviewedFiles.join(", ") : "No duplicate currently has a verified replacement."}</p><small>Solcord rechecks this reviewed list immediately before it acts, starts every replacement first, and moves only matching source files into a timestamped rollback archive outside the plugin scan directory. Private databases and settings stay untouched. BDFDB is rechecked and retires last only when no remaining addon uses it.</small>{held.length > 0 && <p>{solcordCount(held.length, "duplicate file", undefined, "remain")} owner-managed because their replacement is off, unsupported, or still needs consent.</p>}</details>
         <div className="solcord-actions"><ActionButton tone="accent" disabled={busy || !plan || eligible.length === 0} onClick={() => plan && apply(plan)}>{busy ? "Working…" : "Replace ready duplicates"}</ActionButton><ActionButton disabled={busy || !state.latest?.providerArchiveTransactionId} onClick={() => rollback()}>Rollback latest migration</ActionButton></div>
         {status && <p className="solcord-setup-status" role="status" aria-live="polite">{status}</p>}
     </Section>;
@@ -1397,7 +1406,7 @@ function AppearanceWorkspace() {
         const current = SolcordSettings.slice("productPreferences");
         return persist({...current, nativeSuite: {...current.nativeSuite, motion: {...current.nativeSuite.motion, ...next}}});
     };
-    const reducedByOs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const reducedByOs = solcordReducedMotionRequested();
     const ambientSelected = preferences.nativeSuite.motion.effect !== "off" && preferences.nativeSuite.motion.effect !== "signal";
     const ambientPaused = ambientSelected && !resolveSolcordPerformancePolicy(preferences.performanceProfile, appearance.motion, reducedByOs).ambientEffects;
     const ambientPausedReason = reducedByOs || appearance.motion === "reduced"
@@ -1468,7 +1477,7 @@ function FriendWatchPanel() {
             </div></details>
             {state.events.length > 0 && <div className="solcord-actions"><ActionButton onClick={async () => setFriendStatus(await SolcordRuntime.exportFriendWatch("json") ? "Friend Watch JSON export downloaded." : "The export could not be written. Try again after Discord finishes signing in.")}>Export JSON</ActionButton><ActionButton onClick={async () => setFriendStatus(await SolcordRuntime.exportFriendWatch("csv") ? "Friend Watch CSV export downloaded." : "The export could not be written. Try again after Discord finishes signing in.")}>Export CSV</ActionButton><ActionButton tone="danger" onClick={async () => {if (window.confirm("Clear this account's local Friend Watch history?")) setFriendStatus(await SolcordRuntime.clearFriendWatch() ? "Friend Watch history was cleared for this account." : "Friend Watch history was not cleared. Try again.");}}>Clear history</ActionButton></div>}
             {friendStatus && <p role="status" className="solcord-import-status">{friendStatus}</p>}
-            <div className="solcord-people-history" aria-label="Friend Watch relationship history">{state.events.slice(-100).reverse().map(event => <article key={event.eventId}><div><strong>{event.transition === "reconciled" ? "Account scope" : event.displayLabel ?? `Local relationship •${(event.subjectKey ?? event.subjectId).slice(-4)}`}</strong><span>{event.label}</span></div><small>{timestamp(event.observedAt)} · {event.source} · {event.confidence}</small></article>)}{!state.events.length && <p className="solcord-empty">No relationship change has been observed yet.</p>}</div>
+            <div className="solcord-people-history" aria-label="Friend Watch relationship history">{state.events.slice(-100).reverse().map(event => <article key={event.eventId}><div><strong>{event.transition === "reconciled" ? "Friends list checked" : event.displayLabel ?? `Local relationship •${(event.subjectKey ?? event.subjectId).slice(-4)}`}</strong><span>{event.transition === "reconciled" ? "Compared with the list Discord loaded" : event.label}</span></div><small>{timestamp(event.observedAt)} · {RELATIONSHIP_ORIGIN[event.source](event.confidence)}</small></article>)}{!state.events.length && <p className="solcord-empty">No relationship change has been observed yet.</p>}</div>
         </>}
     </Section>;
 }
@@ -1505,8 +1514,8 @@ function SetupManagement({openSetup}: {openSetup: () => void}) {
             if (!window.confirm("Roll back the latest Solcord setup transaction? Files added by that transaction are removed only when their hashes are unchanged, and previous enabled states are restored.")) return;
             return SolcordRuntime.rollbackLatestSetup().then(result => {
                 const message = {
-                    complete: `Latest setup transaction rolled back; ${result.removed} unchanged staged file(s) were removed and none were preserved.`,
-                    partial: `Rollback is incomplete: ${result.removed} unchanged file(s) removed and ${result.preserved} locally changed file(s) preserved, or an addon state remained held.`,
+                    complete: `Latest setup transaction rolled back; ${solcordCount(result.removed, "unchanged staged file", undefined, "were")} removed and none were preserved.`,
+                    partial: `Rollback is incomplete: ${solcordCount(result.removed, "unchanged file")} removed and ${solcordCount(result.preserved, "locally changed file")} preserved, or an addon state remained held.`,
                     unavailable: "No complete setup transaction was available to roll back.",
                     failed: "Rollback could not be confirmed. No locally changed file was overwritten; review Plugin Doctor and the setup journal."
                 }[result.status];

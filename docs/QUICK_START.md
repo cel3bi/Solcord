@@ -44,7 +44,7 @@ In Discord, open **User Settings**, scroll to the bottom of the list, and choose
 
 The first time, a short setup walks you through privacy, appearance, and features. Nothing changes until you choose **Apply**, and **Finish later** keeps your place. You can reopen it any time from **Recovery → First Setup**.
 
-A good start: pick a theme, leave Message History and other private features off until you want them, and try one feature at a time.
+A good start: pick a theme, check that Message History (on by default) keeps what you want, leave other private features off until you want them, and try one feature at a time.
 
 ## Updating
 

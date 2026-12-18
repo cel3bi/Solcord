@@ -95,7 +95,7 @@ describe("Solcord settings transactions", () => {
         ["setup deferral", store => store.skipOnboarding()],
         ["setup reopening", store => store.reopenOnboarding()],
         ["addon toggle", store => store.setCuratedAddonEnabled("PinDMs", !store.snapshot().curatedAddons.PinDMs.enabled)],
-        ["timeline policy", store => store.setTimelinePolicy({...store.snapshot().timelinePolicy, enabled: true})],
+        ["timeline policy", store => store.setTimelinePolicy({...store.snapshot().timelinePolicy, enabled: !store.snapshot().timelinePolicy.enabled})],
         ["setup completion", store => store.completeSetup(normalizeSetupDraft({}), {}, {id: "fixture", priorAddonStates: {}, priorThemeStates: {}})]
     ];
 

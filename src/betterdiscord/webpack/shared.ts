@@ -55,8 +55,14 @@ export function shouldSkipModule(exports: any) {
     if (exports instanceof Window) return true;
     if (exports instanceof TypedArray) return true;
     if ((exports.$$loader && exports.$$baseObject) || (exports.Z?.$$loader && exports.Z?.$$baseObject)) return true;
+    // Some exports are proxies that claim every key (Discord's intl messages, for one);
+    // a key search would match them for any name, so they are never search results.
+    try {if (CATCH_ALL_PROBE in exports) return true;}
+    catch {return true;}
     return false;
 }
+
+const CATCH_ALL_PROBE = "__solcordNoModuleHasThisKey__";
 
 export function getDefaultKey(module: Webpack.Module): Webpack.DefaultKey | undefined {
     if ("A" in module.exports) return "A";

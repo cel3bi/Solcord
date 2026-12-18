@@ -108,7 +108,7 @@
 body { background: var(--sct-canvas) !important; font-family: "Solcord Hanken", "Segoe UI Variable Text", "Segoe UI", "gg sans", sans-serif; font-kerning: normal; }
 #app-mount { background: var(--sct-canvas) !important; }
 #app-mount :is(h1, h2, h3, [class*="title_"]) { font-family: "gg sans", "Solcord Hanken", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-kerning: normal; letter-spacing: -0.016em; }
-::selection { color: var(--sct-on-accent); background: var(--sct-accent); }
+:root::selection { color: var(--sct-on-accent); background: var(--sct-accent); }
 :where(button, [role="button"], a):focus-visible { outline: 3px solid var(--sct-focus) !important; outline-offset: 2px; }
 .solcord-panel :where(input, textarea, select):focus-visible { outline: 2px solid var(--solcord-focus) !important; outline-offset: 2px; }
 

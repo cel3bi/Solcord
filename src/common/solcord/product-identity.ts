@@ -8,8 +8,8 @@ export interface SolcordProductIdentity {
 
 export const SOLCORD_PRODUCT_IDENTITY = Object.freeze({
     product: "Solcord",
-    numericVersion: "2.0.6",
-    candidateLabel: "v2.0.6"
+    numericVersion: "2.0.7",
+    candidateLabel: "v2.0.7"
 } satisfies SolcordProductIdentity);
 
 export function assertSolcordPackageVersion(version: string): void {

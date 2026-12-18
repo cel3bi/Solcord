@@ -6,6 +6,7 @@ import {CoreUpdater, PluginUpdater, ThemeUpdater} from "@modules/updater";
 import {privacyCapabilityStateLabel} from "@common/solcord/privacy";
 import ActionButton from "./action-button";
 import {useSolcordAction} from "./use-action";
+import {solcordCount} from "@common/solcord/plural";
 
 export default function PrivacyProtectionPanel() {
     const state = useStateFromStores([SolcordSettings, SolcordRuntime], () => ({
@@ -26,7 +27,7 @@ export default function PrivacyProtectionPanel() {
                 setStatus(sourceError
                     ? "The addon and theme update source could not be reached, so nothing was checked. Existing files were not changed; try again later."
                     : available
-                        ? `${available} reviewed addon or theme update(s) are available. Open Plugins or Themes to review and apply them.`
+                        ? `${solcordCount(available, "reviewed addon or theme update", undefined, "are")} available. Open Plugins or Themes to review and apply them.`
                         : "Your addons and themes are up to date. The Solcord core stays pinned; new Solcord versions come from its installer.");
             }
             catch {setStatus("The manual update check did not complete. Existing files were not changed.");}
@@ -67,6 +68,6 @@ export default function PrivacyProtectionPanel() {
         <div className="solcord-privacy-capabilities" role="list" aria-label="Privacy capability status">{state.capabilities.map(capability => <div key={capability.dataClass} role="listitem"><span><strong>{capability.dataClass.replaceAll("-", " ")}</strong><small>{capability.summary}</small></span><span className={`solcord-privacy-state solcord-privacy-state-${capability.state.toLowerCase()}`}>{privacyCapabilityStateLabel(capability.state)}</span></div>)}</div>
         <p className="solcord-key-hint">Discord account privacy settings are separate. Solcord reports unsupported or drifting protection honestly and never claims zero tracking without an exact-build network audit.</p>
         {status && <p role="status" className="solcord-import-status">{status}</p>}
-        <details className="solcord-secondary-tools"><summary>Technical details</summary>{state.receiptStorage === "session-only" && <p role="status">Diagnostics are session-only because local storage is unavailable. Enforcement status is shown above.</p>}<p>{state.receipts.length} content-free local decision receipt(s). Receipts contain only category, decision, coarse time, and result—never URLs, payloads, account IDs, messages, attachments, or file paths.</p></details>
+        <details className="solcord-secondary-tools"><summary>Technical details</summary>{state.receiptStorage === "session-only" && <p role="status">Diagnostics are session-only because local storage is unavailable. Enforcement status is shown above.</p>}<p>{solcordCount(state.receipts.length, "content-free local decision receipt")}. Receipts contain only category, decision, coarse time, and result—never URLs, payloads, account IDs, messages, attachments, or file paths.</p></details>
     </section>;
 }

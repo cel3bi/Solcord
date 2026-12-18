@@ -284,3 +284,75 @@ describe("Solcord privacy policy", () => {
         expect(page).toContain("void AddonStore.openStore()");
     });
 });
+
+describe("native privacy hooks", () => {
+    function dispatcherHarness(withInterceptors: boolean) {
+        const delivered: unknown[] = [];
+        const interceptors: Array<(action: unknown) => boolean> = [];
+        const dispatcher: Record<string, unknown> = {
+            dispatch(action: unknown) {
+                if (interceptors.some(interceptor => interceptor(action))) return;
+                delivered.push(action);
+            }
+        };
+        if (withInterceptors) {
+            dispatcher._interceptors = interceptors;
+            dispatcher.addInterceptor = (interceptor: (action: unknown) => boolean) => {interceptors.push(interceptor);};
+        }
+        const patched: string[] = [];
+        const patcher: PrivacyPolicyPatcher = {
+            instead(_caller, target, key, callback) {
+                patched.push(key);
+                const original = target[key] as (...args: unknown[]) => unknown;
+                target[key] = function (this: unknown, ...args: unknown[]) {return callback(this, args, original);};
+                return () => {target[key] = original;};
+            }
+        };
+        const scope = new SolcordDisposalScope();
+        const adapter = new SolcordPrivacyPolicyAdapter({
+            scope,
+            patcher,
+            preferences: () => defaultStrictPrivacyPreferences(),
+            receipt: () => {},
+            specs: [{
+                id: "running-game-dispatch",
+                dataClass: "activity-discovery",
+                key: "dispatch",
+                lookup: () => dispatcher,
+                validate: target => target.module === dispatcher,
+                blockedValue: () => undefined,
+                install: ({module}, blocked) => {
+                    const list = (module as {_interceptors?: unknown;})._interceptors;
+                    if (typeof module.addInterceptor !== "function" || !Array.isArray(list)) return undefined;
+                    const interceptor = (action: unknown) => {
+                        if (blocked() && (action as {type?: string;}).type === "RUNNING_GAMES_CHANGE") (action as {games: unknown[];}).games = [];
+                        return false;
+                    };
+                    (module.addInterceptor as (value: unknown) => void)(interceptor);
+                    return () => {list.splice(list.indexOf(interceptor), 1);};
+                },
+                intercept: (thisObject, args, original) => Reflect.apply(original, thisObject, [{...(args[0] as object), games: []}])
+            }]
+        });
+        return {adapter, delivered, dispatcher, interceptors, patched, scope};
+    }
+
+    test("use Discord's dispatcher interceptor instead of patching every dispatch", () => {
+        const {adapter, delivered, dispatcher, interceptors, patched, scope} = dispatcherHarness(true);
+        expect(adapter.start().find(record => record.dataClass === "activity-discovery")?.state).toBe("Protected");
+        expect(patched).toEqual([]);
+        (dispatcher.dispatch as (action: unknown) => void)({type: "RUNNING_GAMES_CHANGE", games: [{name: "Private game"}]});
+        (dispatcher.dispatch as (action: unknown) => void)({type: "MESSAGE_CREATE", message: {}});
+        expect(delivered).toEqual([{type: "RUNNING_GAMES_CHANGE", games: []}, {type: "MESSAGE_CREATE", message: {}}]);
+        scope.dispose();
+        expect(interceptors).toEqual([]);
+    });
+
+    test("fall back to the method patch when the interceptor hook is missing", () => {
+        const {adapter, delivered, dispatcher, patched} = dispatcherHarness(false);
+        expect(adapter.start().find(record => record.dataClass === "activity-discovery")?.state).toBe("Protected");
+        expect(patched).toEqual(["dispatch"]);
+        (dispatcher.dispatch as (action: unknown) => void)({type: "RUNNING_GAMES_CHANGE", games: [{name: "Private game"}]});
+        expect(delivered).toEqual([{type: "RUNNING_GAMES_CHANGE", games: []}]);
+    });
+});

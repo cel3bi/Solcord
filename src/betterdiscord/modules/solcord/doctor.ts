@@ -10,7 +10,7 @@ const LEGACY_CAPABILITY_MISS_REASON = "Three failures within ten minutes; last p
 
 export interface AddonFailure {
     at: number;
-    phase: "compile" | "construct" | "load" | "start" | "stop" | "switch" | "mutation";
+    phase: "compile" | "construct" | "load" | "start" | "stop" | "switch" | "mutation" | "patch";
     errorName: string;
 }
 
@@ -55,7 +55,7 @@ function normalize(raw: unknown): StoredDoctorDocument {
             if (typeof item !== "object" || item === null) return [];
             const failure = item as Partial<AddonFailure>;
             if (typeof failure.at !== "number" || !Number.isFinite(failure.at)) return [];
-            if (!failure.phase || !["compile", "construct", "load", "start", "stop", "switch", "mutation"].includes(failure.phase)) return [];
+            if (!failure.phase || !["compile", "construct", "load", "start", "stop", "switch", "mutation", "patch"].includes(failure.phase)) return [];
             return [{at: failure.at, phase: failure.phase, errorName: safeId(failure.errorName)} satisfies AddonFailure];
         }).slice(-MAX_FAILURES_PER_ADDON) : [];
         const quarantinedAt = typeof candidate.quarantinedAt === "number" && Number.isFinite(candidate.quarantinedAt) && candidate.quarantinedAt >= 0 ? candidate.quarantinedAt : undefined;

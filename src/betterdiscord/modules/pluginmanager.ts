@@ -8,6 +8,7 @@ import {type Addon} from "@typed/addon";
 import {t} from "@common/i18n";
 import Events from "./emitter";
 import PluginDoctor, {type AddonFailure} from "./solcord/doctor";
+import Patcher, {onPatchCallbackFailure} from "./patcher";
 import {checkReviewedExecution} from "./solcord/integrity";
 import {bdfdbRequiredByEnabledAddon, pluginRuntimeHookRequirements} from "./solcord/plugin-startup-policy";
 import {communityAddonSourceSha256} from "./solcord/addon-outbound-policy";
@@ -62,6 +63,18 @@ class PluginManager extends AddonManager<Plugin> {
     initialize() {
         const errors = super.initialize();
         this.setupFunctions();
+        // A plugin's patch that keeps throwing counts toward Plugin Doctor's quarantine,
+        // at most once a minute per plugin, so a broken plugin is stopped instead of
+        // failing on every render.
+        const lastPatchFailure = new Map<string, number>();
+        onPatchCallbackFailure((caller, error) => {
+            const plugin = this.addonList.find(addon => addon.name === caller && this.isEnabled(addon.id));
+            if (!plugin) return;
+            const now = Date.now();
+            if (now - (lastPatchFailure.get(plugin.id) ?? 0) < 60_000) return;
+            lastPatchFailure.set(plugin.id, now);
+            this.recordDoctorFailure(plugin, "patch", error);
+        });
         return errors;
     }
 
@@ -304,6 +317,12 @@ class PluginManager extends AddonManager<Plugin> {
             return false;
         }
 
+        // Patches a plugin forgot to remove keep running its code after it is off.
+        const leftovers = Patcher.getPatchesByCaller(plugin.name);
+        if (leftovers.length) {
+            Patcher.unpatchAll(leftovers);
+            Logger.warn(this.name, `${plugin.name} left ${leftovers.length} patch${leftovers.length === 1 ? "" : "es"} active after stopping; Solcord removed ${leftovers.length === 1 ? "it" : "them"}.`);
+        }
         this.#activePluginIds.delete(plugin.id);
         this.#cleanupBlockedPluginIds.delete(plugin.id);
         this.trigger("stopped", plugin.id);

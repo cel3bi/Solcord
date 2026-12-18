@@ -21,6 +21,11 @@ export interface PrivacyMethodSpec {
     validate(target: PrivacyMethodTarget): boolean;
     blockedValue(thisObject: unknown, args: unknown[]): unknown;
     intercept?(thisObject: unknown, args: unknown[], original: OutboundMethod): unknown;
+    /**
+     * A cheaper native hook than patching the method (for example Discord's dispatcher
+     * interceptor). Returns its release, or nothing to fall back to the method patch.
+     */
+    install?(target: PrivacyMethodTarget, blocked: () => boolean): (() => void) | undefined;
 }
 
 export interface PrivacyPolicyPatcher {
@@ -121,14 +126,20 @@ export class SolcordPrivacyPolicyAdapter {
                 if (!resolved || !valid) continue;
 
                 let release: (() => void) | null | undefined;
-                try {
-                    release = this.#options.patcher.instead(PATCH_CALLER, resolved.module, resolved.key, (thisObject, args, original) => {
-                        if (!privacyCategoryBlocked(this.#options.preferences(), dataClass)) return Reflect.apply(original, thisObject, args);
-                        if (spec.intercept) return spec.intercept(thisObject, args, original);
-                        return spec.blockedValue(thisObject, args);
-                    }, {forcePatch: false});
+                if (spec.install) {
+                    try {release = spec.install(resolved, () => privacyCategoryBlocked(this.#options.preferences(), dataClass));}
+                    catch {release = undefined;}
                 }
-                catch {continue;}
+                if (typeof release !== "function") {
+                    try {
+                        release = this.#options.patcher.instead(PATCH_CALLER, resolved.module, resolved.key, (thisObject, args, original) => {
+                            if (!privacyCategoryBlocked(this.#options.preferences(), dataClass)) return Reflect.apply(original, thisObject, args);
+                            if (spec.intercept) return spec.intercept(thisObject, args, original);
+                            return spec.blockedValue(thisObject, args);
+                        }, {forcePatch: false});
+                    }
+                    catch {continue;}
+                }
                 if (typeof release !== "function") continue;
                 this.#options.scope.own(release, "patch");
                 protectedCount++;
@@ -139,7 +150,7 @@ export class SolcordPrivacyPolicyAdapter {
                 dataClass,
                 state,
                 summary: state === "Protected"
-                    ? `Blocked in ${protectedCount === 1 ? "the one place" : `all ${protectedCount} places`} Solcord knows Discord sends this.`
+                    ? `Blocked in ${protectedCount === 1 ? "the one place" : protectedCount === 2 ? "both places" : `all ${protectedCount} places`} Solcord knows Discord sends this.`
                     : state === "Degraded"
                         ? `Blocked in ${protectedCount} of ${specs.length} known places. A Discord update changed the others, so they are not blocked yet.`
                         : "A Discord update changed how this works, so Solcord could not block it safely and left it alone."

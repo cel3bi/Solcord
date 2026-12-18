@@ -55,7 +55,9 @@ systemPreferences: new EventEmitter(),
 isTrustedSolcordIpcUrl,
 rendererStartupFailureScript,
 IPCEvents: {},
-hasCrashed: false
+hasCrashed: false,
+            // The hang watcher has its own tests (renderer-hang.test.ts).
+            watchRendererHang: () => {}
         });
         setup.call(owner, browserWindow); setup.call(owner, browserWindow);
         expect(webContents.listenerCount("did-navigate")).toBe(1);

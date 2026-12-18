@@ -1,19 +1,20 @@
 # Message History (deleted and edited messages)
 
-Message History keeps a private copy of messages Solcord sees, so you can still read one after someone deletes or edits it. It is off until you turn it on.
+Message History keeps a private copy of messages, so you can still read one after someone deletes or edits it. It is on by default (since 2.0.7), and you can turn it off at any time.
 
 Open Discord **User Settings**, choose **Open Solcord Suite**, then **Message History**. You can also type "deleted" or "edited" in the settings search.
 
 ## What it saves
 
 - Messages in **direct messages and group DMs** that Discord shows to this running client while Message History is on.
-- **Server channels only if you add them one at a time.** Open the channel in Discord, return to Message History, open **What gets saved**, and choose **Add the open server channel**.
+- **Deleted and edited messages in every server.** When someone deletes or edits a server message that Discord has loaded on this computer, Solcord keeps that one message, with its earlier text. Other server messages are not saved. Turn this off under **What gets saved › Deleted and edited messages in every server**.
+- **Whole server channels if you add them one at a time.** Open the channel in Discord, return to Message History, open **What gets saved**, and choose **Add the open server channel**. Every message Discord shows there is then saved, not only deleted and edited ones.
 - **Text only** by default. You can choose **Text and attachment names**; attachment files themselves are never saved.
 - Edits, deletions, bulk deletions, and ghost pings (a message that mentioned you and was deleted or edited to remove the mention).
 
 It cannot:
 
-- recover messages that were deleted before Solcord saw them;
+- recover messages that were deleted before Discord loaded them on this computer;
 - read hidden channels or fetch older history from Discord;
 - see messages while Discord is closed or Message History is off.
 
@@ -65,6 +66,7 @@ Under **What gets saved**:
 - **Keep history for** — retention period.
 - **Save** — text only, or text and attachment names.
 - **Versions shown per message** — how many earlier versions each entry lists.
+- **Deleted and edited messages in every server** — on by default.
 - **Skip** switches — your own messages, bots, blocked users, muted channels, muted servers, and age-restricted channels.
 - **Always save direct messages, even when muted.**
 - **Always keep messages that mentioned me** — keeps ghost pings even from skipped authors.

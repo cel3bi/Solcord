@@ -16,6 +16,7 @@ import {scrollSolcordSettingsTarget} from "./scroll-owner";
 import SolcordSwitch from "./switch";
 import Toasts from "@stores/toasts";
 import {applyPrivacyProfile} from "@common/solcord/privacy";
+import {solcordCount} from "@common/solcord/plural";
 
 // The last Apply outcome outlives the wizard instance that started it.
 let lastSetupOutcome = "";
@@ -248,7 +249,7 @@ function PrivacyStep({draft, onChange}: {draft: SolcordSetupDraft; onChange(valu
             <label className="solcord-setting-row"><span><strong>Friend Watch</strong><small>Relationship transitions only; 30-day encrypted local retention by default. It never guesses who blocked you.</small></span><SolcordSwitch label="Enable Friend Watch" checked={friendWatch.enabled} onChange={value => onChange({...draft, productPreferences: {...draft.productPreferences, friendWatch: {...friendWatch, enabled: value}}})} /></label>
             <label className="solcord-setting-row"><span><strong>Keep display snapshots</strong><small>Store the already-loaded display name inside the encrypted account history. Turn this off to keep only an account-scoped subject key.</small></span><SolcordSwitch label="Keep Friend Watch display snapshots" disabled={!friendWatch.enabled} checked={friendWatch.includeDisplaySnapshot} onChange={value => onChange({...draft, productPreferences: {...draft.productPreferences, friendWatch: {...friendWatch, includeDisplaySnapshot: value}}})} /></label>
             <label className="solcord-setting-row"><span><strong>Local notifications</strong><small>Daily shows one bounded in-app summary after a new transition; per-event is capped to prevent notification storms.</small></span><select aria-label="Friend Watch notification mode" disabled={!friendWatch.enabled} value={friendWatch.digest} onChange={event => onChange({...draft, productPreferences: {...draft.productPreferences, friendWatch: {...friendWatch, digest: event.currentTarget.value as typeof friendWatch.digest}}})}><option value="off">Off</option><option value="daily">Daily in-app</option><option value="per-event">Per event, local</option></select></label>
-            <label className="solcord-setting-row"><span><strong>Message History (deleted &amp; edited messages)</strong><small>Keeps a private copy of DM and group DM text that Solcord sees, so you can read it after it is deleted or edited. Encrypted on this computer only and kept 7 days unless you change it later. Server channels are never included unless you add them.</small></span><SolcordSwitch label="Save deleted and edited messages" checked={draft.timelinePolicy.enabled} onChange={value => onChange({...draft, timelinePolicy: {...draft.timelinePolicy, enabled: value}})} /></label>
+            <label className="solcord-setting-row"><span><strong>Message History (deleted &amp; edited messages)</strong><small>On by default. When someone deletes or edits a message, you can still read it: Solcord keeps your DM and group DM text, and a server message only at the moment it is deleted or edited. Encrypted on this computer only and kept 7 days unless you change it later.</small></span><SolcordSwitch label="Save deleted and edited messages" checked={draft.timelinePolicy.enabled} onChange={value => onChange({...draft, timelinePolicy: {...draft.timelinePolicy, enabled: value}})} /></label>
             </div>
             <p className="solcord-callout">If your system&rsquo;s secure storage is unavailable, private history is kept in memory only and erased when Discord closes.</p>
         </details>
@@ -288,7 +289,7 @@ function AddonStep({draft, toggle, selectRecommended}: {draft: SolcordSetupDraft
             </fieldset>)}
         </div>
         <div className="solcord-catalog-handoff">
-            <div><strong>Advanced choices come later</strong><p>{pendingDecisions.length} catalog candidates still need a runtime or security gate. {selectedPendingCount > 0 ? `${selectedPendingCount} saved request(s) remain pending. ` : ""}After setup, Extensions can review community files with a separate backup and rollback preview.</p></div>
+            <div><strong>Advanced choices come later</strong><p>{pendingDecisions.length} catalog candidates still need a runtime or security gate. {selectedPendingCount > 0 ? `${solcordCount(selectedPendingCount, "saved request", undefined, "remain")} pending. ` : ""}After setup, Extensions can review community files with a separate backup and rollback preview.</p></div>
         </div>
     </div>;
 }
@@ -332,7 +333,7 @@ function ReviewStep({draft}: {draft: SolcordSetupDraft;}) {
                 <div><strong>Settings diff</strong>{changes.length ? <ul>{changes.map(change => <li key={change}>{change}</li>)}</ul> : <p>No stored-selection difference; Apply and verify still checks selected files.</p>}</div>
                 <div><strong>Known conflict checks</strong>{conflicts.length ? <ul>{conflicts.map(conflict => <li key={conflict}>{conflict}</li>)}</ul> : <p>No catalog-declared conflicts in this selection.</p>}</div>
             </div>
-            {plan.skipped.length > 0 && <p className="solcord-callout"><strong>Pending stays pending:</strong> {plan.skipped.length} saved catalog request(s) remain uninstalled. Review their individual evidence and status in the catalog after setup.</p>}
+            {plan.skipped.length > 0 && <p className="solcord-callout"><strong>Pending stays pending:</strong> {solcordCount(plan.skipped.length, "saved catalog request", undefined, "remain")} uninstalled. Review their individual evidence and status in the catalog after setup.</p>}
             {activeSkipped.length > 0 && <p className="solcord-callout"><strong>Selected community files already active:</strong> {activeSkipped.map((decision: SolcordSetupCandidateDecision) => decision.name).join(", ")} remain enabled and owner-managed. Solcord skips their unaccepted catalog candidates without replacing, stopping, or certifying the existing files.</p>}
             {activeUnrequested.length > 0 && <p className="solcord-callout"><strong>Preserved owner addons:</strong> {activeUnrequested.join(", ")} are active but were not requested here. Apply and verify leaves them unchanged and outside this transaction.</p>}
             {liveThemeState.activeThirdPartyNames.length > 0 && <p className="solcord-callout"><strong>Possible theme overlap:</strong> {liveThemeState.activeThirdPartyNames.join(", ")} remain enabled and owner-managed. Apply and verify does not modify third-party themes.</p>}
@@ -391,14 +392,14 @@ export default function SetupWizard() {
         };
     });
     const finish = async () => {
-        if (!window.confirm(`Apply ${plan.executableAddons.length} ready feature(s) and activate ${SOLCORD_THEMES.find(theme => theme.id === draft.selectedTheme)?.name}? Existing community plugins stay untouched; Extensions can review replacements later with a separate rollback preview.`)) return;
+        if (!window.confirm(`Apply ${solcordCount(plan.executableAddons.length, "ready feature")} and activate ${SOLCORD_THEMES.find(theme => theme.id === draft.selectedTheme)?.name}? Existing community plugins stay untouched; Extensions can review replacements later with a separate rollback preview.`)) return;
         setBusy(true);
-        setStatus(plan.skipped.length ? `Applying the ready set; ${plan.skipped.length} unavailable choice(s) will be skipped…` : "Applying the ready set and verifying hashes…");
+        setStatus(plan.skipped.length ? `Applying the ready set; ${solcordCount(plan.skipped.length, "unavailable choice")} will be skipped…` : "Applying the ready set and verifying hashes…");
         // Completing setup unmounts this wizard, and a failure remounts a fresh one,
         // so the outcome is also published where it stays visible.
         try {
             const result = await SolcordRuntime.finishSetup(draft, undefined, {migrateProviders: false});
-            const summary = `Setup finished: ${result.enabled.length} feature(s) turned on, ${plan.skipped.length} skipped, ${result.quarantined.length} held for review${result.providerConflicts.length ? `, ${result.providerConflicts.length} plugin conflict(s) to review in Extensions` : ""}.`;
+            const summary = `Setup finished: ${solcordCount(result.enabled.length, "feature")} turned on, ${plan.skipped.length} skipped, ${result.quarantined.length} held for review${result.providerConflicts.length ? `, ${solcordCount(result.providerConflicts.length, "plugin conflict")} to review in Extensions` : ""}.`;
             publishSetupOutcome(summary);
             setStatus(summary);
             Toasts.success(summary, {forceShow: true, timeout: 10_000});

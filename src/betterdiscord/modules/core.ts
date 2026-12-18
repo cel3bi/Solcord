@@ -143,7 +143,10 @@ export default new class Core {
                 searchable: () => ["Solcord", "Activity Bridge", "Plugin Doctor", "profiles", "privacy", "recovery", "Do Not Track", "Invisible Typing", "Double Click to Reply"]
             });
         }));
-        await this.phase("settings-renderer", () => SettingsRenderer.initialize(), true);
+        // Discord loads its settings layout only when settings first opens; the
+        // renderer installs Solcord's section the moment it loads, so startup
+        // does not wait for it.
+        void this.phase("settings-renderer", () => SettingsRenderer.initialize(), true);
 
         Logger.log("Startup", "Initializing AddonStore");
         await this.phase("addon-store", () => AddonStore.initialize(), true);
@@ -153,7 +156,7 @@ export default new class Core {
 
         // Login loads additional host chunks. Retry unavailable optional entries
         // against that inventory instead of latching an early missing lookup.
-        await this.phase("settings-renderer", () => SettingsRenderer.initialize(), true);
+        void this.phase("settings-renderer", () => SettingsRenderer.initialize(), true);
         Logger.log("Startup", "Initializing CommandManager");
         await this.phase("commands", () => CommandManager.initialize(), true);
 

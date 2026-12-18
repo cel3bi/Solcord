@@ -2,7 +2,8 @@ import {app} from "electron";
 import path from "path";
 import fs from "fs";
 import {bdFolder} from "./modules/betterdiscord";
-import {DISCORD_UPDATE_CHECK_INTERVAL_MS, DiscordUpdateWatch} from "./discord-update-watch";
+import {DISCORD_UPDATE_STABLE_MS, DiscordUpdateWatch} from "./discord-update-watch";
+import {scheduleDiscordUpdateChecks} from "./discord-update-schedule";
 
 const supported: NodeJS.Platform[] = [
     "win32",
@@ -35,10 +36,17 @@ if (supported.includes(process.platform)) {
         lastResult = result;
         log(`${trigger}: ${result}`);
     };
-    const timer = setInterval(() => record("check", watch.check()), DISCORD_UPDATE_CHECK_INTERVAL_MS);
-    timer.unref?.();
+    // Discord.exe runs from an app-<version> folder inside Discord's install folder.
+    const stopChecks = scheduleDiscordUpdateChecks({
+        root: path.dirname(path.dirname(process.execPath)),
+        check: () => watch.check(),
+        record,
+        fallbackMs: 15 * 60_000,
+        settleMs: DISCORD_UPDATE_STABLE_MS + 5_000,
+        watch: (root, listener) => fs.watch(root, {persistent: false}, (event, name) => listener(event, typeof name === "string" ? name : null))
+    });
     app.on("before-quit", () => {
-        clearInterval(timer);
+        stopChecks();
         record("quit", watch.onQuit());
     });
 }

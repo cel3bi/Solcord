@@ -31,6 +31,11 @@ export function getDiscordClientInfo() {
             clientInfo[element[1] as keyof typeof clientInfo] = element[2];
         }
     }
+    // Current Discord builds no longer carry the module above; the page's own
+    // environment has the same build number and version hash.
+    const environment = window.GLOBAL_ENV as {BUILD_NUMBER?: unknown; VERSION_HASH?: unknown;} | undefined;
+    if (!clientInfo.buildNumber && (typeof environment?.BUILD_NUMBER === "string" || typeof environment?.BUILD_NUMBER === "number")) clientInfo.buildNumber = String(environment.BUILD_NUMBER);
+    if (!clientInfo.versionHash && typeof environment?.VERSION_HASH === "string") clientInfo.versionHash = environment.VERSION_HASH;
 
     return `${releaseChannel[0].toUpperCase()}${releaseChannel.substring(1)} ${clientInfo.buildNumber || "unknown"} (${(clientInfo.versionHash || "unknown").substring(0, 7)})`;
 }

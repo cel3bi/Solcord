@@ -18,6 +18,8 @@ export interface GenericPatch {
     revert: () => void;
     counter: number;
     children: GenericChildPatch[];
+    /** The children split by type, rebuilt only when a child is added or removed. */
+    split?: {total: number; before: GenericChildPatch[]; instead: GenericChildPatch[]; after: GenericChildPatch[];};
 }
 
 export interface Patch<M extends object, K extends StringKeys<M>> extends GenericPatch {
@@ -52,6 +54,25 @@ export interface PatchOptions {
 }
 
 export default class Patcher {
+    /**
+     * Called when a patch callback throws, so the owner of a failing patch can be held
+     * accountable (Plugin Manager counts these toward Plugin Doctor's quarantine).
+     */
+    static callbackFailureHandler?: (caller: string, error: unknown) => void;
+    // A patch on a render path can fail many times a second; log each one once per ten seconds.
+    static lastCallbackFailureLog = new Map<string, number>();
+
+    static reportCallbackFailure(kind: "before" | "instead" | "after", functionName: string, caller: string, error: unknown): void {
+        const key = `${caller}|${functionName}|${kind}`;
+        const now = Date.now();
+        if (now - (Patcher.lastCallbackFailureLog.get(key) ?? 0) >= 10_000) {
+            Patcher.lastCallbackFailureLog.set(key, now);
+            Logger.err("Patcher", `Could not fire ${kind} callback of ${functionName} for ${caller}`, error);
+        }
+        try {Patcher.callbackFailureHandler?.(caller, error);}
+        catch {/* Reporting a failure must never break the patched call. */}
+    }
+
 
     private static _patches: GenericPatch[] = [];
     static get patches() {return this._patches || (this._patches = []);}
@@ -96,16 +117,27 @@ export default class Patcher {
             let returnValue: unknown;
 
             if (!patch.children || !patch.children.length) return patch.originalFunction.apply(this, args);
-            for (const superPatch of patch.children.filter(c => c.type === "before")) {
+            // A patched function can run on every render or dispatch: split the children
+            // once per change instead of filtering them three times on every call.
+            let split = patch.split;
+            if (!split || split.total !== patch.children.length) {
+                split = patch.split = {
+                    total: patch.children.length,
+                    before: patch.children.filter(c => c.type === "before"),
+                    instead: patch.children.filter(c => c.type === "instead"),
+                    after: patch.children.filter(c => c.type === "after")
+                };
+            }
+            for (const superPatch of split.before) {
                 try {
                     superPatch.callback(this, args);
                 }
                 catch (err) {
-                    Logger.err("Patcher", `Could not fire before callback of ${patch.functionName} for ${superPatch.caller}`, err);
+                    Patcher.reportCallbackFailure("before", patch.functionName, superPatch.caller, err);
                 }
             }
 
-            const insteads = patch.children.filter(c => c.type === "instead");
+            const insteads = split.instead;
             if (!insteads.length) {returnValue = patch.originalFunction.apply(this, args);}
             else {
                 const getPatch = (index: number) => {
@@ -123,7 +155,7 @@ export default class Patcher {
                             if (typeof (tempReturn) !== "undefined") returnValue = tempReturn;
                         }
                         catch (err) {
-                            Logger.err("Patcher", `Could not fire instead callback of ${patch.functionName} for ${insteadPatch.caller}`, err);
+                            Patcher.reportCallbackFailure("instead", patch.functionName, insteadPatch.caller, err);
                         }
 
                         return returnValue;
@@ -133,13 +165,13 @@ export default class Patcher {
                 getPatch(0).apply(this, args);
             }
 
-            for (const slavePatch of patch.children.filter(c => c.type === "after")) {
+            for (const slavePatch of split.after) {
                 try {
                     const tempReturn = slavePatch.callback(this, args, returnValue);
                     if (typeof (tempReturn) !== "undefined") returnValue = tempReturn;
                 }
                 catch (err) {
-                    Logger.err("Patcher", `Could not fire after callback of ${patch.functionName} for ${slavePatch.caller}`, err);
+                    Patcher.reportCallbackFailure("after", patch.functionName, slavePatch.caller, err);
                 }
             }
             return returnValue;
@@ -163,6 +195,7 @@ export default class Patcher {
                 patch.module[patch.functionName] = patch.originalFunction;
                 patch.proxyFunction = undefined;
                 patch.children = [];
+                patch.split = undefined;
             },
             counter: 0,
             children: []
@@ -279,6 +312,7 @@ export default class Patcher {
                 if (index === -1) return;
 
                 patch.children.splice(index, 1);
+                patch.split = undefined;
 
                 if (patch.children.length <= 0) {
                     const patchNum = this.patches.findIndex(p => p.module == module && p.functionName == functionName);
@@ -289,8 +323,14 @@ export default class Patcher {
             }
         };
         patch.children.push(child);
+        patch.split = undefined;
         patch.counter++;
         return child.unpatch;
     }
 
+}
+
+/** Registers the handler told about every throwing patch callback (or clears it). */
+export function onPatchCallbackFailure(handler: ((caller: string, error: unknown) => void) | undefined): void {
+    Patcher.callbackFailureHandler = handler;
 }

@@ -113,7 +113,7 @@
     --input-background: var(--solcord-surface-0);
 }
 
-::selection { color: #071116; background: #95DCE9; }
+:root::selection { color: #071116; background: #95DCE9; }
 :where(button, [role="button"], a):focus-visible { outline: 3px solid var(--solcord-focus) !important; outline-offset: 2px; }
 .solcord-panel :where(input, textarea, select):focus-visible { outline: 2px solid var(--solcord-focus) !important; outline-offset: 2px; }
 :where(a):focus-visible { text-decoration-thickness: 2px; text-underline-offset: 2px; }

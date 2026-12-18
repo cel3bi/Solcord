@@ -14,6 +14,7 @@ import {inferSolcordPermissionCard, type SolcordPermissionCard} from "@common/so
 import {SOLCORD_ADDON_GROUPS, SOLCORD_ADDON_PRESENTATION, visibleSolcordCommunityGroups} from "./catalog";
 import SolcordSwitch from "./switch";
 import {useSolcordAction} from "./use-action";
+import {solcordCount} from "@common/solcord/plural";
 
 const {useEffect, useMemo, useState} = React;
 const OFFICIAL_PLUGIN_STORE = "https://betterdiscord.app/plugins";
@@ -85,7 +86,7 @@ export function CuratedAddonSet() {
     const communityGroups = visibleSolcordCommunityGroups(SOLCORD_ADDON_GROUPS, state.addons);
     return <section className="solcord-section">
         <div className="solcord-section-heading"><h3>Installed community plugins</h3><p>Optional files installed separately from Solcord&apos;s built-in tools.</p></div>
-        <details className="solcord-secondary-tools"><summary>Integrity summary</summary><p>{state.integrity.summary.match} verified · {state.integrity.summary.missing} optional file(s) absent · {state.integrity.summary.attention + state.integrity.summary.unavailable} held for review. An absent optional file is not an error.</p></details>
+        <details className="solcord-secondary-tools"><summary>Integrity summary</summary><p>{state.integrity.summary.match} verified · {solcordCount(state.integrity.summary.missing, "optional file")} absent · {state.integrity.summary.attention + state.integrity.summary.unavailable} held for review. An absent optional file is not an error.</p></details>
         {communityGroups.length > 0 && !canManage && <p className="solcord-callout">Complete First Setup once to establish a rollback point before changing community plugins.</p>}
         {communityGroups.length > 0 ? <div className="solcord-curated-groups">
             {communityGroups.map(group => <details key={group.id}>

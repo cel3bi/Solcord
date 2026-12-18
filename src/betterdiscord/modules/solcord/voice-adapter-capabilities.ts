@@ -42,7 +42,17 @@ export interface SolcordStreamingStore extends SolcordObservableStore {
 }
 
 export interface SolcordLocalVolumeModule {
-    setLocalVolume?(userId: string, volumePercent: number): unknown;
+    setLocalVolume?(userId: string, amplitude: number): unknown;
+}
+
+/** Discord's own conversion between the percentage its slider shows and the amplitude it stores. */
+export interface SolcordVolumeConversion {
+    perceptualToAmplitude?(perceptual: number): number;
+    amplitudeToPerceptual?(amplitude: number): number;
+}
+
+export interface SolcordLocalVolumeStore {
+    getLocalVolume?(userId: string): number;
 }
 
 export interface SolcordVoiceNoteEnvironment {
@@ -168,21 +178,80 @@ export function resolveSolcordStreamingReaders(store: SolcordStreamingStore | un
     };
 }
 
-export function resolveSolcordLocalVolumeAction(module: SolcordLocalVolumeModule | undefined): SolcordVoiceCapability<{apply(userId: string, volumePercent: number): void; validateOwnership(): boolean;}> {
+/** A conversion is trusted only if it behaves like Discord's slider: 0 and 100 are fixed, and values round-trip. */
+export function solcordVolumeConversionBehaves(conversion: SolcordVolumeConversion): boolean {
+    try {
+        const toAmplitude = (value: number) => Reflect.apply(conversion.perceptualToAmplitude!, conversion, [value]) as number;
+        const toPercent = (value: number) => Reflect.apply(conversion.amplitudeToPerceptual!, conversion, [value]) as number;
+        if (Math.abs(toAmplitude(0)) > 0.5 || Math.abs(toAmplitude(100) - 100) > 0.5) return false;
+        let previous = -1;
+        for (const percent of [10, 50, 100, 150, 200]) {
+            const amplitude = toAmplitude(percent);
+            if (!Number.isFinite(amplitude) || amplitude < 0 || amplitude <= previous) return false;
+            if (Math.abs(toPercent(amplitude) - percent) > 1) return false;
+            previous = amplitude;
+        }
+        return true;
+    }
+    catch {return false;}
+}
+
+/**
+ * Discord's slider curve between the percentage it shows and the amplitude it stores:
+ * a 2.8 power curve below 100% and 6 dB per 100 points above it. Discord loads its own
+ * copy only when one of its volume sliders first opens, so Solcord carries the same
+ * curve and prefers Discord's functions whenever they are loaded and behave.
+ */
+export const SOLCORD_DISCORD_VOLUME_CURVE: Required<SolcordVolumeConversion> = Object.freeze({
+    amplitudeToPerceptual(amplitude: number): number {
+        if (amplitude === 0) return 0;
+        const ratio = amplitude / 100;
+        return (ratio < 1 ? Math.pow(ratio, 1 / 2.8) : 20 * Math.log10(ratio) / 6 + 1) * 100;
+    },
+    perceptualToAmplitude(perceptual: number): number {
+        if (perceptual === 0) return 0;
+        const ratio = perceptual / 100;
+        return (ratio < 1 ? Math.pow(ratio, 2.8) : Math.pow(10, (ratio - 1) * 6 / 20)) * 100;
+    }
+});
+
+/**
+ * Volumes are the percentages Discord's own slider shows. Discord stores an amplitude,
+ * so every value goes through Discord's conversion when it is loaded, or the same curve.
+ */
+export function resolveSolcordLocalVolumeAction(module: SolcordLocalVolumeModule | undefined, discordConversion?: SolcordVolumeConversion, store?: SolcordLocalVolumeStore): SolcordVoiceCapability<{apply(userId: string, volumePercent: number): void; currentPercent(userId: string): number | undefined; validateOwnership(): boolean;}> {
     const action = module?.setLocalVolume;
     if (!module || typeof action !== "function") {
         return {state: "unavailable", detail: "Discord did not expose the reviewed local-volume action."};
     }
+    const discordBehaves = typeof discordConversion?.perceptualToAmplitude === "function"
+        && typeof discordConversion.amplitudeToPerceptual === "function"
+        && solcordVolumeConversionBehaves(discordConversion);
+    const conversion: SolcordVolumeConversion = discordBehaves ? discordConversion! : SOLCORD_DISCORD_VOLUME_CURVE;
+    const toAmplitude = conversion.perceptualToAmplitude!;
+    const toPercent = conversion.amplitudeToPerceptual!;
     return {
         state: "available",
-        detail: "The local-volume action is structurally validated; it becomes Ready after one user-reviewed change succeeds.",
+        detail: `The local-volume action is structurally validated and converts through ${discordBehaves ? "Discord's own volume functions" : "Discord's volume curve"}; it becomes Ready after one user-reviewed change succeeds.`,
         value: {
             validateOwnership: () => module.setLocalVolume === action,
+            currentPercent: userId => {
+                if (!isSolcordDiscordSnowflake(userId) || typeof store?.getLocalVolume !== "function") return undefined;
+                try {
+                    const amplitude = store.getLocalVolume(userId);
+                    if (typeof amplitude !== "number" || !Number.isFinite(amplitude)) return undefined;
+                    const percent = Math.round(Reflect.apply(toPercent, conversion, [amplitude]) as number);
+                    return Number.isFinite(percent) && percent >= 0 && percent <= 200 ? percent : undefined;
+                }
+                catch {return undefined;}
+            },
             apply: (userId, volumePercent) => {
                 if (module.setLocalVolume !== action) throw new Error("LocalVolumeActionOwnershipDrifted");
                 if (!isSolcordDiscordSnowflake(userId)) throw new TypeError("LocalVolumeUserIdInvalid");
                 if (!Number.isFinite(volumePercent) || volumePercent < 0 || volumePercent > 200) throw new RangeError("LocalVolumePercentInvalid");
-                Reflect.apply(action, module, [userId, volumePercent]);
+                const amplitude = Reflect.apply(toAmplitude, conversion, [volumePercent]) as number;
+                if (typeof amplitude !== "number" || !Number.isFinite(amplitude) || amplitude < 0) throw new RangeError("LocalVolumeConversionInvalid");
+                Reflect.apply(action, module, [userId, amplitude]);
             }
         }
     };

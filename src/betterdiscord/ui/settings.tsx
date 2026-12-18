@@ -44,6 +44,7 @@ const SettingsRenderer = new class SettingsRenderer {
     private searchPatched = false;
     private versionPatched = false;
     private navigationRootAvailable = false;
+    private navigationInstalled = false;
     private lateNavigationListener?: Webpack.ModuleFilter;
     private retryQueued = false;
     private disposed = false;
@@ -65,8 +66,21 @@ const SettingsRenderer = new class SettingsRenderer {
     private watchLateNavigation() {
         if (this.lateNavigationListener || this.initialized || this.disposed) return;
         this.lateNavigationListener = (_, module) => {
-            const root = getMatched(module, m => m?.key === "$Root" && typeof m.buildLayout === "function", {searchExports: true, searchDefault: false});
-            if (root) this.navigationRootAvailable = true;
+            const root = getMatched(module, m => m?.key === "$Root" && typeof m.buildLayout === "function", {searchExports: true, searchDefault: false}) as {key: "$Root"; buildLayout(): SectionLayout[];} | undefined;
+            if (root) {
+                this.navigationRootAvailable = true;
+                // Install while the module loads: Discord builds the sidebar right after,
+                // and a later patch would miss the first time settings opens.
+                try {
+                    if (!this.initialized && this.installNavigation(root)) {
+                        this.initialized = true;
+                        this.activeController?.abort();
+                        this.stopLateNavigationWatch();
+                        return;
+                    }
+                }
+                catch {/* The bounded retry below still owns a failed install. */}
+            }
             if (!this.navigationRootAvailable || this.retryQueued) return;
             this.retryQueued = true;
             queueMicrotask(async () => {
@@ -98,10 +112,15 @@ const SettingsRenderer = new class SettingsRenderer {
             Logger.warn("SettingsRenderer", "Optional version decoration is unavailable.");
         });
         this.initializing = this.patchModalSettings(controller.signal).then(ready => {
-            this.initialized = ready;
-            if (ready) this.stopLateNavigationWatch();
-            return ready;
+            // The section may already be installed by the module-load watcher.
+            this.initialized = ready || this.navigationInstalled;
+            if (this.initialized) this.stopLateNavigationWatch();
+            return this.initialized;
         }).catch(() => {
+            if (this.navigationInstalled) {
+                this.initialized = true;
+                return true;
+            }
             Logger.warn("SettingsRenderer", "Discord settings integration is unavailable; initialization can be retried after modules load.");
             return false;
         }).finally(() => {
@@ -189,6 +208,15 @@ const SettingsRenderer = new class SettingsRenderer {
             buildLayout(): SectionLayout[];
         }>(m => m?.key === "$Root" && typeof m.buildLayout === "function", {searchExports: true, searchDefault: false, signal});
         if (!rootLayout || signal?.aborted) return false;
+        return this.installNavigation(rootLayout);
+    }
+
+    /**
+     * Adds Solcord's section to Discord's settings layout. Synchronous, so it can
+     * run as Discord's settings module loads, before Discord first builds the layout.
+     */
+    private installNavigation(rootLayout: {key: "$Root"; buildLayout(): SectionLayout[];}): boolean {
+        if (this.navigationInstalled) return true;
         this.navigationRootAvailable = true;
 
         const layoutBuilder = this.getLayoutBuilder();
@@ -384,6 +412,7 @@ const SettingsRenderer = new class SettingsRenderer {
             res.splice(index, 0, section);
         });
         if (typeof cancel !== "function") return false;
+        this.navigationInstalled = true;
         try {this.patchSettingsSearch();}
         catch {Logger.warn("SettingsRenderer", "Optional settings search integration is unavailable.");}
         return true;

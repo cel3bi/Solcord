@@ -157,7 +157,7 @@ describe("Solcord beginner-first setup UI", () => {
         expect(WIZARD_SOURCE).toContain("Pending tools stay uninstalled");
         expect(PANEL_SOURCE).toContain("Optional files not installed");
         const catalogSource = readFileSync(resolve(REPOSITORY_ROOT, "src/betterdiscord/ui/solcord/addon-catalog.tsx"), "utf8");
-        expect(catalogSource).toContain("optional file(s) absent");
+        expect(catalogSource).toContain("\"optional file\")} absent");
         expect(catalogSource).toContain("visibleSolcordCommunityGroups(SOLCORD_ADDON_GROUPS, state.addons)");
         expect(catalogSource).toContain("<summary>Technical details</summary>");
         expect(catalogSource).not.toContain("clean-room built-in");
@@ -310,7 +310,7 @@ describe("Solcord beginner-first setup UI", () => {
         expect(PANEL_SOURCE).toContain("Open normal upload composer");
         expect(PANEL_SOURCE).toContain("not uploaded");
         expect(PANEL_SOURCE).toContain("never edit profiles, sync to cloud, enter diagnostics, or appear in portable settings exports");
-        expect(PANEL_SOURCE).toContain("Media Shelf keeps {baseline.mediaShelf.length} local reference(s) and runs no Discord adapter.");
+        expect(PANEL_SOURCE).toContain("Media Shelf keeps {solcordCount(baseline.mediaShelf.length, \"local reference\")} and runs no Discord adapter.");
         expect(WIZARD_CSS).toContain("[data-solcord-focus-muted=\"true\"]");
         expect(WIZARD_CSS).toContain(".solcord-call-badge");
     });

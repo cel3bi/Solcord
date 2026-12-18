@@ -216,6 +216,15 @@ export function resolveSolcordPerformancePolicy(profile: SolcordPerformanceProfi
     return {...base};
 }
 
+/**
+ * Motion is reduced by the system setting or by Discord's own Reduce Motion
+ * (Accessibility), which Discord marks with the reduce-motion class on <html>.
+ */
+export function solcordReducedMotionRequested(): boolean {
+    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true) return true;
+    return globalThis.document?.documentElement?.classList.contains("reduce-motion") === true;
+}
+
 export function defaultSolcordProductPreferences(): SolcordProductPreferences {
     return {
         performanceProfile: "balanced",

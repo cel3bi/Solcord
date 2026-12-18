@@ -557,7 +557,7 @@ describe("Solcord renderer security contracts", () => {
         expect(timelinePanel).toContain("Secure storage is not available on this system, so history is kept in memory only");
         expect(timelinePanel).not.toContain("A private, encrypted journal");
         expect(timelinePanel).toContain("No file was written, because part of the saved history could not be read");
-        expect(timelinePanel).toContain("It cannot recover messages deleted before Solcord saw them");
+        expect(timelinePanel).toContain("it cannot recover messages deleted before they loaded, and it never reads hidden channels or fetches old history");
     });
 
     test("separates code maturity, running status, and the bounded profile payload", () => {

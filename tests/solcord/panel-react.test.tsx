@@ -510,6 +510,7 @@ describe("Message History workspace", () => {
     });
 
     test("off and starting states explain storage without reporting a failure", async () => {
+        state.timelinePolicy = {...state.timelinePolicy, enabled: false};
         const host = await mount(); await navigate(host, "Message History");
         const intro = host.querySelector(".solcord-history-intro")!.textContent!;
         expect(intro).toContain("Off · nothing new is being saved.");
@@ -524,7 +525,7 @@ describe("Message History workspace", () => {
         expect(state.timelinePolicy.serverChannelIds).toEqual([]);
         expect(state.timelinePolicy.content).toBe("text-only");
         const started = host.querySelector(".solcord-history-intro")!.textContent!;
-        expect(started).toContain("On · saving direct messages and group DMs.");
+        expect(started).toContain("On · saving your DMs and group DMs plus deleted or edited messages in every server.");
         expect(started).not.toContain("not available");
     });
 

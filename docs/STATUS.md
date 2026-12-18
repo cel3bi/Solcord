@@ -4,7 +4,7 @@
 
 | Platform | Distribution | Limits |
 | --- | --- | --- |
-| Windows x64 | [Solcord 2.0.6](https://github.com/cel3bi/Solcord/releases/tag/v2.0.6), self-contained installer; classic Discord app only (not Phoenix) | Unsigned; Windows may show an unknown-publisher warning |
+| Windows x64 | [Solcord 2.0.7](https://github.com/cel3bi/Solcord/releases/tag/v2.0.7), self-contained installer; classic Discord app only (not Phoenix) | Unsigned; Windows may show an unknown-publisher warning |
 | macOS Apple Silicon and Intel | Separate command-line preview archives in the same release | Locally ad-hoc signed, not Developer ID signed or notarized; live Discord acceptance remains outstanding |
 | Linux | Source tests and core build | No supported consumer installer in this release |
 
@@ -12,7 +12,7 @@ The source delivery branch is `main`; `development` remains the upstream integra
 
 ## What changed
 
-2.0.6 makes Solcord lighter while Discord runs and nearly silent while it sits idle, animates arrivals instead of every scrolled row, gives each theme its own motion, stops clipping rows, unread pills and badges, and decorates new messages and rows again as they arrive; unedited themes move to the new version on their own and stay on. See the [2.0.6 release notes](releases/2.0.6.md).
+2.0.7 turns Message History on by default and keeps what other people delete or edit in servers too, cuts Solcord's own work during busy page activity by about 60%, blocks more of what Discord sends without asking under Strict Privacy (client metrics, every crash-report route), recovers when Discord stops responding or a plugin's patch keeps failing, serves every feature from one page observer, and fixes pinned DMs, Audio Console volume, Fake Deafen in other languages, complete timestamps, Notification Review on large accounts and compact density in Discord's fixed-height lists. See the [2.0.7 release notes](releases/2.0.7.md).
 
 ### 2.0.5
 

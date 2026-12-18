@@ -89,7 +89,7 @@ describe("production First Setup React tree", () => {
                 if (failure) {expect(last.kind).toBe("error");}
                 else {
                     expect(last.kind).toBe("success");
-                    expect(last.text).toContain("Setup finished: 1 feature(s) turned on");
+                    expect(last.text).toContain("Setup finished: 1 feature turned on");
                 }
                 expect(host.querySelector("[role=\"status\"]")?.textContent).toBe(last.text);
                 await act(async () => root!.unmount()); root = undefined; document.body.replaceChildren();

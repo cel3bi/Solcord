@@ -21,7 +21,7 @@ Protected refers to the category shown, not all Discord traffic. Discord's accou
 
 ## Local data
 
-Friend Watch, Message History, Audience Guard, and private notes are opt-in and account-scoped. Retention is bounded. Use each feature's clear or export controls deliberately.
+Friend Watch, Audience Guard, and private notes are opt-in; Message History is on by default. All are account-scoped and stay on this computer. Retention is bounded. Use each feature's clear or export controls deliberately.
 
 Where durable private storage is promised, Solcord uses Electron's secure storage. If encryption is unavailable, the interface reports **session-only** or holds the affected feature. It does not silently persist private data as plaintext.
 
@@ -33,7 +33,7 @@ Solcord update and catalog checks are manual by default. Optional providers and 
 
 Solcord has no analytics collection service. Catalog metadata, bundled themes and the editor implementation are available from local packaged assets; opening the editor does not require a CDN request. Downloading a community addon or checking for updates remains an explicit network action.
 
-The native request guard blocks the recognized Discord science/track endpoints and optional Sentry store/envelope endpoints under Strict Privacy before renderer adapters are discovered. Renderer adapters separately target supported analytics, reporting and activity-discovery methods. Only a durably saved privacy choice can relax the guard; a generic addon IPC call cannot grant these permissions. The guard does not collect request bodies, authorization headers, query values or private content for diagnostics.
+The native request guard blocks the recognized Discord science, track and metrics endpoints, Discord's crash-report relay (`/error-reporting-proxy/…`) and optional Sentry store, envelope and minidump endpoints on any Sentry host under Strict Privacy before renderer adapters are discovered. While optional crash reporting is blocked, the renderer also removes Sentry's console wrappers and restores them if crash reporting is allowed again. Renderer adapters separately target supported analytics, reporting and activity-discovery methods. Only a durably saved privacy choice can relax the guard; a generic addon IPC call cannot grant these permissions. The guard does not collect request bodies, authorization headers, query values or private content for diagnostics.
 
 This is data minimization, not zero traffic to Discord. Login, messages, attachments, voice, calls and required client/security traffic still reach Discord and its infrastructure. Unknown future endpoints, privileged Node networking, native crash reporting and independently installed third-party code are outside the request guard's complete coverage. Adapter status and actual network observations must be checked for each supported client version. Optional controls cannot establish anonymity or guarantee zero telemetry.
 
@@ -49,7 +49,7 @@ Audience Guard can prevent or stop a stream after a denied user is detected. It 
 
 Voice Note Studio requires explicit recording, preview, and send or save actions. It does not record or upload automatically.
 
-Message History (deleted and edited messages) observes only events already available to the running client after opt-in. It does not fetch unseen or deleted history, import another logger's private database, or reveal hidden channels. It saves DMs and group DMs by default and server channels only when added one at a time; text only unless you choose attachment names. Saved events are encrypted locally with AES-256-GCM under a safeStorage-protected key, or kept in memory only when that is unavailable or chosen. Retention is measured from first capture and keeps expiring while capture is off; each account keeps at most 10,000 saved events. Conversation and author names are resolved from Discord when you view the list and are not stored. [How Message History works](MESSAGE_HISTORY.md).
+Message History (deleted and edited messages) is on by default and observes only events already available to the running client. It does not fetch unseen or deleted history, import another logger's private database, or reveal hidden channels. It saves DMs and group DMs, and a server message only at the moment it is deleted or edited (from the copy Discord already loaded); whole server channels are saved only when added one at a time; text only unless you choose attachment names. Saved events are encrypted locally with AES-256-GCM under a safeStorage-protected key, or kept in memory only when that is unavailable or chosen. Retention is measured from first capture and keeps expiring while capture is off; each account keeps at most 10,000 saved events. Conversation and author names are resolved from Discord when you view the list and are not stored. [How Message History works](MESSAGE_HISTORY.md).
 
 Friend Watch does not claim to know who blocked whom.
 

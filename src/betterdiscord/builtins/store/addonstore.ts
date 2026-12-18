@@ -121,7 +121,8 @@ export default new class AddonStoreBuiltin extends Builtin {
 
             if (typeof child !== "undefined") {
                 child.memoizedProps.onMouseLeave();
-                child.memoizedProps.onMouseMove();
+                // Not every hoverable row has a move handler; calling a missing one threw at startup.
+                if (typeof child.memoizedProps.onMouseMove === "function") child.memoizedProps.onMouseMove();
             }
 
             // Update forward messages

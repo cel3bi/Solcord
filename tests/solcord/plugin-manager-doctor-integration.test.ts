@@ -28,6 +28,9 @@ mock.module("@common/i18n", () => ({t: (key: string) => key}));
 mock.module("@ui/modals", () => ({"default": {showAddonError: noop}}));
 mock.module("../../src/betterdiscord/modules/ipc", () => ({"default": {openPath: noop}}));
 mock.module("../../src/betterdiscord/modules/react", () => ({"default": {createRef: () => ({current: null})}}));
+// Plugin Manager sweeps leftover patches through the patcher, which reaches webpack on load.
+mock.module("@webpack", () => ({getByKeys: () => undefined}));
+mock.module("../../src/betterdiscord/modules/discordmodules", () => ({"default": {}}));
 mock.module("@polyfill/remote", () => ({
     "default": {
         editor: {open: noop},
