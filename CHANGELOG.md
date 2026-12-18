@@ -21,7 +21,7 @@
   - Discord's feature switches are merged with Solcord's instead of replacing them.
   - After a Discord update, Solcord watches Discord's folder for the new version instead of checking every minute.
 - Lighter:
-  - Solcord's own work during busy page activity is about 60% lower than 2.0.6's (0.28 against 0.74 ms per frame): a speaker change repaints the voice badges already drawn, and a redrawn server or DM row is relabelled on its own instead of every server and DM being rechecked.
+  - Solcord's own work during busy page activity is about 60% lower than 2.0.6's (0.28 against 0.68 ms per frame): a speaker change repaints the voice badges already drawn, and a redrawn server or DM row is relabelled on its own instead of every server and DM being rechecked.
   - One page observer serves every feature.
   - Patched functions no longer filter their patch lists on every call.
   - Call Context handles bursts of speaking changes once per frame.

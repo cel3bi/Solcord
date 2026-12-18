@@ -12,11 +12,11 @@ Custom ownership roots: `src/common/solcord/`, `src/betterdiscord/modules/solcor
 
 | Measure | Count |
 | --- | ---: |
-| Persistent tracked files | 786 |
-| Text files scanned | 773 |
+| Persistent tracked files | 790 |
+| Text files scanned | 777 |
 | Binary files classified | 13 |
-| Text lines scanned | 156,493 |
-| Custom Solcord lines | 73,432 |
+| Text lines scanned | 158,356 |
+| Custom Solcord lines | 75,169 |
 | Previous product-identity matches | 0 |
 
 ## Runtime and maintenance signals
@@ -26,9 +26,9 @@ These counts are inventory signals, not findings by themselves. Each use still r
 | Signal | Whole tree | Custom Solcord surfaces |
 | --- | ---: | ---: |
 | TODO / FIXME / HACK | 30 | 4 |
-| Timer calls | 96 | 53 |
+| Timer calls | 97 | 54 |
 | Mutation observers | 33 | 24 |
-| DOM queries | 430 | 314 |
+| DOM queries | 436 | 320 |
 | Webpack discovery calls | 88 | 13 |
 | Patch calls | 40 | 20 |
 | Synchronous filesystem calls | 1,146 | 1,001 |
@@ -39,51 +39,51 @@ These counts are inventory signals, not findings by themselves. Each use still r
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,338 | 324.4 KiB |
-| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,578 | 156.9 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,389 | 327.9 KiB |
+| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,665 | 162.3 KiB |
 | 3 | `tests/solcord/storage-security.test.ts` | 1,751 | 105.7 KiB |
-| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,675 | 162.4 KiB |
+| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,684 | 163.5 KiB |
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
-| 6 | `tests/solcord/native-suite-security.test.ts` | 1,553 | 82.1 KiB |
-| 7 | `src/betterdiscord/styles/solcord.css` | 1,361 | 104.3 KiB |
-| 8 | `CHANGELOG.md` | 1,308 | 56.9 KiB |
+| 6 | `tests/solcord/native-suite-security.test.ts` | 1,553 | 82.4 KiB |
+| 7 | `src/betterdiscord/styles/solcord.css` | 1,384 | 105.5 KiB |
+| 8 | `CHANGELOG.md` | 1,320 | 58.3 KiB |
 | 9 | `bun.lock` | 1,301 | 140.2 KiB |
 | 10 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 11 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
-| 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
+| 12 | `src/betterdiscord/modules/solcord/store.ts` | 1,246 | 65.9 KiB |
 | 13 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
 | 14 | `tests/common/i18n.test.ts` | 1,170 | 46.4 KiB |
-| 15 | `docs/releases/2.0.6-performance.json` | 1,142 | 32.8 KiB |
-| 16 | `tests/solcord/fake-deafen.test.ts` | 966 | 52.9 KiB |
-| 17 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
-| 18 | `src/electron/main/modules/solcord-setup.ts` | 908 | 54.7 KiB |
-| 19 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
-| 20 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
+| 15 | `docs/releases/2.0.7-performance.json` | 1,147 | 33.0 KiB |
+| 16 | `docs/releases/2.0.6-performance.json` | 1,142 | 32.8 KiB |
+| 17 | `tests/solcord/fake-deafen.test.ts` | 966 | 52.9 KiB |
+| 18 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
+| 19 | `src/electron/main/modules/solcord-setup.ts` | 908 | 54.7 KiB |
+| 20 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
 
 ## Largest custom Solcord files
 
 | Rank | Path | Lines | Size |
 | ---: | --- | ---: | ---: |
-| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,338 | 324.4 KiB |
-| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,578 | 156.9 KiB |
+| 1 | `src/betterdiscord/modules/solcord/runtime.ts` | 5,389 | 327.9 KiB |
+| 2 | `src/betterdiscord/modules/solcord/native-suite.ts` | 2,665 | 162.3 KiB |
 | 3 | `tests/solcord/storage-security.test.ts` | 1,751 | 105.7 KiB |
-| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,675 | 162.4 KiB |
+| 4 | `src/betterdiscord/ui/solcord/panel.tsx` | 1,684 | 163.5 KiB |
 | 5 | `scripts/prepare-solcord-disposable-acceptance.ts` | 1,630 | 75.8 KiB |
-| 6 | `tests/solcord/native-suite-security.test.ts` | 1,553 | 82.1 KiB |
-| 7 | `src/betterdiscord/styles/solcord.css` | 1,361 | 104.3 KiB |
+| 6 | `tests/solcord/native-suite-security.test.ts` | 1,553 | 82.4 KiB |
+| 7 | `src/betterdiscord/styles/solcord.css` | 1,384 | 105.5 KiB |
 | 8 | `installer/Solcord.Installer/InstallerEngine.cs` | 1,292 | 85.8 KiB |
 | 9 | `installer/Solcord.Installer/InstallerForm.cs` | 1,255 | 78.2 KiB |
-| 10 | `src/betterdiscord/modules/solcord/store.ts` | 1,224 | 64.6 KiB |
+| 10 | `src/betterdiscord/modules/solcord/store.ts` | 1,246 | 65.9 KiB |
 | 11 | `tests/solcord/disposable-acceptance.test.ts` | 1,211 | 58.4 KiB |
-| 12 | `docs/releases/2.0.6-performance.json` | 1,142 | 32.8 KiB |
-| 13 | `tests/solcord/fake-deafen.test.ts` | 966 | 52.9 KiB |
-| 14 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
-| 15 | `src/electron/main/modules/solcord-setup.ts` | 908 | 54.7 KiB |
-| 16 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
-| 17 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 762 | 35.1 KiB |
-| 18 | `installer/Solcord.Installer/Program.cs` | 746 | 50.5 KiB |
-| 19 | `src/betterdiscord/modules/solcord/fake-deafen.ts` | 709 | 34.0 KiB |
-| 20 | `src/common/solcord/v2-feature-models.ts` | 661 | 36.1 KiB |
+| 12 | `docs/releases/2.0.7-performance.json` | 1,147 | 33.0 KiB |
+| 13 | `docs/releases/2.0.6-performance.json` | 1,142 | 32.8 KiB |
+| 14 | `tests/solcord/fake-deafen.test.ts` | 966 | 52.9 KiB |
+| 15 | `scripts/assemble-solcord-release-evidence.mjs` | 947 | 54.7 KiB |
+| 16 | `src/electron/main/modules/solcord-setup.ts` | 908 | 54.7 KiB |
+| 17 | `src/electron/main/modules/solcord-timeline.ts` | 874 | 38.6 KiB |
+| 18 | `src/betterdiscord/modules/solcord/message-timeline.ts` | 773 | 35.7 KiB |
+| 19 | `installer/Solcord.Installer/Program.cs` | 746 | 50.5 KiB |
+| 20 | `src/betterdiscord/modules/solcord/fake-deafen.ts` | 709 | 34.0 KiB |
 
 ## Earlier repository corrections
 
