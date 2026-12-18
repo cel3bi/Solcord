@@ -12,7 +12,7 @@ The source delivery branch is `main`; `development` remains the upstream integra
 
 ## What changed
 
-2.0.7 blocks more of what Discord sends without asking under Strict Privacy (client metrics, every crash-report route), recovers when Discord stops responding or a plugin's patch keeps failing, serves every feature from one page observer, and fixes pinned DMs, Audio Console volume, Fake Deafen in other languages, complete timestamps, Notification Review on large accounts and compact density in Discord's fixed-height lists. See the [2.0.7 release notes](releases/2.0.7.md).
+2.0.7 turns Message History on by default and keeps what other people delete or edit in servers too, cuts Solcord's own work during busy page activity by about 60%, blocks more of what Discord sends without asking under Strict Privacy (client metrics, every crash-report route), recovers when Discord stops responding or a plugin's patch keeps failing, serves every feature from one page observer, and fixes pinned DMs, Audio Console volume, Fake Deafen in other languages, complete timestamps, Notification Review on large accounts and compact density in Discord's fixed-height lists. See the [2.0.7 release notes](releases/2.0.7.md).
 
 ### 2.0.5
 

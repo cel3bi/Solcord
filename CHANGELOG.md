@@ -2,6 +2,11 @@
 
 ## 2.0.7 - More private, steadier, features that do what they say
 
+- Message History is on by default:
+  - It keeps a server message at the moment someone deletes or edits it, from the copy Discord had loaded; other server messages are not saved. DMs and group DMs are kept in full, as before.
+  - Installs that never changed Message History move to on once; a customized choice is kept.
+  - Messages loaded from history are kept when deleted, and an edit keeps its earlier text, because Solcord now takes Discord's copy just before Discord drops it.
+  - Switching a Solcord profile no longer turns Message History off.
 - More private under Strict Privacy:
   - Client metrics are blocked along with analytics events.
   - Crash reports are blocked on every Sentry host (including the US region and native crash dumps) and through Discord's crash-report relay.
@@ -16,6 +21,7 @@
   - Discord's feature switches are merged with Solcord's instead of replacing them.
   - After a Discord update, Solcord watches Discord's folder for the new version instead of checking every minute.
 - Lighter:
+  - Solcord's own work during busy page activity is about 60% lower than 2.0.6's (0.28 against 0.74 ms per frame): a speaker change repaints the voice badges already drawn, and a redrawn server or DM row is relabelled on its own instead of every server and DM being rechecked.
   - One page observer serves every feature.
   - Patched functions no longer filter their patch lists on every call.
   - Call Context handles bursts of speaking changes once per frame.
