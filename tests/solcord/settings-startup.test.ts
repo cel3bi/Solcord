@@ -154,6 +154,23 @@ describe("bounded settings registration and delayed module arrival", () => {
         expect(f.patches).toEqual(["buildLayout"]); expect(f.lateListeners.size).toBe(0);
     });
 
+    test("a settings root that loads while startup still waits is installed before Discord first builds the sidebar", async () => {
+        const f = fixture();
+        const ready = f.renderer.initialize();
+        expect(f.lateListeners.size).toBe(1);
+        f.available();
+        // Discord builds the layout right after the module loads, before any microtask runs.
+        f.publish({A: f.state.root});
+        expect(f.patches).toEqual(["buildLayout"]);
+        expect(f.state.root.buildLayout()).toHaveLength(2);
+        expect(await ready).toBe(true);
+        expect(f.renderer.isAvailable).toBe(true);
+        expect(f.lateListeners.size).toBe(0);
+        expect(f.timers.size).toBe(0);
+        expect(await f.renderer.initialize()).toBe(true);
+        expect(f.patches).toEqual(["buildLayout"]);
+    });
+
     test("document unload cancels the retained navigation subscription and prevents late retries", async () => {
         const f = fixture(); const ready = f.renderer.initialize(); f.expire(); await ready;
         expect(f.lateListeners.size).toBe(1); f.unload(); expect(f.lateListeners.size).toBe(0);
