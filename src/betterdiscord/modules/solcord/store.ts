@@ -27,6 +27,7 @@ import type {
     SolcordThemeId,
     SolcordTimelinePolicy
 } from "./contracts";
+import {solcordCount} from "@common/solcord/plural";
 
 
 export const SOLCORD_SCHEMA_VERSION = 11;
@@ -651,7 +652,7 @@ export function previewSolcordImportChanges(current: SolcordSettingsDocument, ca
     if (JSON.stringify(current.powerLab) !== JSON.stringify(resetPowerLab)) {
         const acknowledged = Object.values(current.powerLab).filter(consent => consent.acknowledgementVersion > 0 || consent.acknowledgedAt).length;
         const enabled = Object.values(current.powerLab).filter(consent => consent.enabled).length;
-        changes.push(`Power Lab: clear ${acknowledged} acknowledgement(s) and disable ${enabled} experiment(s)`);
+        changes.push(`Power Lab: clear ${solcordCount(acknowledged, "acknowledgement")} and disable ${solcordCount(enabled, "experiment")}`);
     }
     return changes;
 }

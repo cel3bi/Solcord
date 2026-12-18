@@ -179,7 +179,7 @@ describe("Solcord Control Center clarity", () => {
     test("lets skipped-setup users control built-ins and treats archived providers as history", () => {
         expect(panel).toContain("disabled={busy}");
         expect(panel).toContain("useSolcordAction");
-        expect(panel).toContain("superseded provider record(s) archived");
+        expect(panel).toContain('solcordCount(archivedProviders.length, "superseded provider record")} archived');
         expect(panel).toContain("Their settings and private data remain preserved for rollback.");
         expect(panel).not.toContain("Complete First Setup once to establish a rollback point before enabling built-ins here.");
         expect(panel).not.toContain("Complete First Setup once to create a rollback point before enabling these tools.");

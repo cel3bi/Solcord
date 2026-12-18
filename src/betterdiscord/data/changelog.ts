@@ -43,6 +43,10 @@ export default {
                 "Pinned DMs move to the top of Discord's DM list",
                 "Audio Console sets the volume you chose and shows the current one",
                 "Fake Deafen works when Discord is set to another language",
+                "Complete timestamps keep Discord's short time beside grouped messages and the (edited) label",
+                "The character counter sits in the message box's button row",
+                "Solcord's typeface and add-on catalog load again",
+                "Solcord's settings appear the first time you open settings",
                 "Notification Review finds every unread channel and thread",
                 "Switching a Solcord profile no longer turns Message History off"
             ]

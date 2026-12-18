@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import {solcordCount} from "./plural";
+
 export type SolcordV2FeatureId =
     | "composer-toolkit"
     | "call-context"
@@ -205,7 +207,7 @@ export class SolcordComposerToolkitController implements SolcordV2Disposable {
         const preview = this.#previews.get(previewId);
         if (!preview) throw new Error("Composer preview is missing or expired.");
         this.#previews.delete(previewId);
-        return this.#intents.create("composer-toolkit", "copy-split-parts", {parts: preview.parts}, `Copy ${preview.parts.length} reviewed part(s).`);
+        return this.#intents.create("composer-toolkit", "copy-split-parts", {parts: preview.parts}, `Copy ${solcordCount(preview.parts.length, "reviewed part")}.`);
     }
 
     confirmReply(messageId: string): SolcordV2ActionIntent<{messageId: string;}> {
@@ -529,7 +531,7 @@ export class SolcordNotificationReviewController implements SolcordV2Disposable 
         this.#preview = undefined;
         this.#previewExpiresAt = 0;
         if (preview.count === 0) throw new Error("No reviewed notifications are available to mark as read.");
-        return this.#intents.create("notification-review", "mark-notifications-read", {scope: preview.scope, notificationIds: preview.notificationIds}, `Mark ${preview.count} reviewed notification(s) as read.`, 10_000);
+        return this.#intents.create("notification-review", "mark-notifications-read", {scope: preview.scope, notificationIds: preview.notificationIds}, `Mark ${solcordCount(preview.count, "reviewed notification")} as read.`, 10_000);
     }
 
     dispose(): void {this.#preview = undefined; this.#previewExpiresAt = 0; this.#lifecycle.dispose();}

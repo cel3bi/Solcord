@@ -303,7 +303,7 @@ describe("Solcord settings schema", () => {
         expect(changes).toContain("Message History retention: 7-days → 90-days");
         expect(changes).toContain("Message History content: text-only → encrypted-media");
         expect(changes).toContain("Message History media budget: 1073741824 → 5368709120 bytes");
-        expect(changes).toContain("Power Lab: clear 1 acknowledgement(s) and disable 1 experiment(s)");
+        expect(changes).toContain("Power Lab: clear 1 acknowledgement and disable 1 experiment");
         expect(preview).not.toContain("987654321098765432");
     });
 

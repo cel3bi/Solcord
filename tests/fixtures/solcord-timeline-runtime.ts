@@ -5,6 +5,7 @@ import {SolcordDisposalScope} from "../../src/betterdiscord/modules/solcord/disp
 import type {SolcordTimelinePolicy} from "../../src/betterdiscord/modules/solcord/contracts";
 import {channelIsInTimelineScope, MessageTimelineJournal, normalizeDiscordTimelineDispatch, normalizeTimelineAccountId, resolveTimelineEventIdentity, timelineAuthorPolicyAllows, timelineChannelScope, TimelineAccountGuard, timelineEventAccountMatches, type TimelineEvent} from "../../src/betterdiscord/modules/solcord/message-timeline";
 import {chunkTimelineEvents, drainTimelineChunks, fitTimelineEventBytes, timelineSerializedBytes} from "../../src/common/solcord/timeline-limits";
+import {solcordCount} from "../../src/common/solcord/plural";
 
 export interface TimelineFixtureRead {
     events: TimelineEvent[];
@@ -112,6 +113,7 @@ resolveTimelineEventIdentity,
         timelineAuthorPolicyAllows,
 timelineChannelScope,
 timelineEventAccountMatches,
+solcordCount,
 chunkTimelineEvents,
 drainTimelineChunks,
 fitTimelineEventBytes,

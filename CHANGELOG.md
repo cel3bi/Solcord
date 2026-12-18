@@ -36,6 +36,12 @@
   - Notification Review finds every unread channel and thread across all servers.
   - Compact density no longer changes row heights in Discord's fixed-height lists.
   - Discord's own Reduce Motion setting stops Solcord's motion.
+  - Complete timestamps keep Discord's short time beside grouped messages and the "(edited)" label, with the full date as a tooltip.
+  - The character counter sits in the message box's button row and stays out of popouts and message editing.
+  - Audio Console uses Discord's volume curve before Discord loads its own slider code.
+  - Solcord's typeface and add-on catalog load again (Discord's later link-type registration had switched off Solcord's).
+  - Solcord's settings appear the first time settings open, and features start about 20 seconds sooner.
+  - The settings footer shows Discord's build number; Control Center layout and wording fixes.
 
 ## 2.0.6 - Smoother, lighter, nothing clipped
 

@@ -60,6 +60,7 @@ import {setSolcordAutomaticUpdatesAllowed} from "./privacy-runtime-state";
 import {strictCommunityAddonActivationDecision} from "./addon-outbound-policy";
 import {strictCommunityThemeActivationDecision} from "./theme-outbound-policy";
 import {boundedSolcordStartupOperation, SolcordStartupPhaseController, type SolcordStartupPhaseReceipt} from "./startup-phases";
+import {solcordCount} from "@common/solcord/plural";
 
 interface ActivityCompatibilityHealth {
     status: "idle" | "healthy" | "attention";
@@ -4156,7 +4157,7 @@ class SolcordRuntimeStore extends Store {
                 case "link-lens": await this.#startLinkLens(scope); break;
                 case "stream-shield": this.#startStreamShield(scope); break;
                 case "stream-audience-guard": await this.#startStreamAudienceGuard(scope); break;
-                case "settings-time-machine": this.#setHealth(id, {detail: `${SolcordSettings.snapshot().snapshots.length} bounded local snapshot(s); exports contain no secrets.`}); break;
+                case "settings-time-machine": this.#setHealth(id, {detail: `${solcordCount(SolcordSettings.snapshot().snapshots.length, "bounded local snapshot")}; exports contain no secrets.`}); break;
                 case "accessibility-toolkit": this.#startAccessibilityToolkit(scope); break;
                 case "friend-watch": await this.#startFriendWatch(scope); break;
                 case "message-timeline": await this.#startMessageTimeline(scope); break;
@@ -4305,7 +4306,7 @@ class SolcordRuntimeStore extends Store {
         const records = PluginDoctor.snapshot();
         const quarantined = records.filter(record => record.quarantinedAt !== undefined).length;
         const integrity = this.#integrity.summary;
-        this.#setHealth("plugin-doctor", {detail: `${quarantined} quarantined addon(s); ${records.reduce((sum, record) => sum + record.failures.length, 0)} recent sanitized failure record(s). Integrity: ${integrity.match} installed file(s) verified, ${integrity.missing} optional catalog item(s) not installed, ${integrity.attention + integrity.unavailable} installed item(s) require review.`});
+        this.#setHealth("plugin-doctor", {detail: `${solcordCount(quarantined, "quarantined addon")}; ${solcordCount(records.reduce((sum, record) => sum + record.failures.length, 0), "recent sanitized failure record")}. Integrity: ${solcordCount(integrity.match, "installed file")} verified, ${solcordCount(integrity.missing, "optional catalog item")} not installed, ${solcordCount(integrity.attention + integrity.unavailable, "installed item", undefined, "require")} review.`});
     }
 
     #startDriftRadar(scope: SolcordDisposalScope): void {
@@ -4326,7 +4327,7 @@ class SolcordRuntimeStore extends Store {
                 {id: "patcher", description: "reversible patch registry", validate: () => Array.isArray(Patcher.patches)}
             ])];
             const failed = this.#driftResults.filter(result => !result.ok).length;
-            this.#setHealth("drift-radar", {detail: failed ? `${failed} compatibility check(s) unavailable; volatile adapters validate their own lookup and fail closed.` : "All core structural probes and the reversible Patch Canary passed."});
+            this.#setHealth("drift-radar", {detail: failed ? `${solcordCount(failed, "compatibility check")} unavailable; volatile adapters validate their own lookup and fail closed.` : "All core structural probes and the reversible Patch Canary passed."});
         };
         validate();
         scope.interval(validate, 60_000);
@@ -4817,7 +4818,7 @@ class SolcordRuntimeStore extends Store {
                 if (scope.disposed || !identityIsCurrent()) return;
                 this.#friendWatchPersistent = opened.status.persistent === true && opened.read.persistent === true && persisted.persistent === true;
                 ready = true;
-                this.#setHealth("friend-watch", {maturity: opened.read.complete === true ? "ready" : "preview", detail: `${this.#friendWatch.snapshot().length} account-isolated relationship event(s) loaded. ${this.#friendWatchPersistent ? "AES-256-GCM persistence is active through safeStorage." : "Session-only fallback is active."}`});
+                this.#setHealth("friend-watch", {maturity: opened.read.complete === true ? "ready" : "preview", detail: `${solcordCount(this.#friendWatch.snapshot().length, "account-isolated relationship event")} loaded. ${this.#friendWatchPersistent ? "AES-256-GCM persistence is active through safeStorage." : "Session-only fallback is active."}`});
             }
             catch (error) {
                 if (scope.disposed || !identityIsCurrent()) return;
@@ -4867,7 +4868,7 @@ class SolcordRuntimeStore extends Store {
             }
             if (!identityIsCurrent()) return;
             const maturity = this.#friendWatchPersistent ? "ready" : "preview";
-            const detail = `${this.#friendWatch.size} relationship event(s). Zero REST or Gateway requests are initiated; ${this.#friendWatchPersistent ? "encrypted account-isolated persistence is active" : "session-only fallback is active"}.`;
+            const detail = `${solcordCount(this.#friendWatch.size, "relationship event")}. Zero REST or Gateway requests are initiated; ${this.#friendWatchPersistent ? "encrypted account-isolated persistence is active" : "session-only fallback is active"}.`;
             // Most reconciles find nothing new; only a change is worth re-rendering for.
             if (!events.length && `${maturity}\u0000${detail}` === lastHealth) return;
             lastHealth = `${maturity}\u0000${detail}`;
@@ -4998,7 +4999,7 @@ class SolcordRuntimeStore extends Store {
 
         const updateHealth = () => {
             const status = this.#timeline.status();
-            const detail = `${status.records} saved message(s); ${status.deleted} deleted, ${status.edited} edited, and ${status.ghostPings} ghost ping(s). ${this.#timelinePersistent ? "Encrypted on this computer (AES-256-GCM, safeStorage-protected key)." : "Kept in memory for this session only."}${storageAttention ? ` ${storageAttention}` : ""}`;
+            const detail = `${solcordCount(status.records, "saved message")}; ${status.deleted} deleted, ${status.edited} edited, and ${solcordCount(status.ghostPings, "ghost ping")}. ${this.#timelinePersistent ? "Encrypted on this computer (AES-256-GCM, safeStorage-protected key)." : "Kept in memory for this session only."}${storageAttention ? ` ${storageAttention}` : ""}`;
             const key = `${storageReadComplete}:${detail}`;
             if (key === previousHealthKey) return;
             previousHealthKey = key;
@@ -5139,7 +5140,7 @@ class SolcordRuntimeStore extends Store {
                 }
                 catch (error) {
                     if (!isCurrent()) return false;
-                    storageAttention = `Saving to disk is incomplete (${errorName(error)}). ${queuedEvents} event(s) remain queued; Export retries them before writing a file.`;
+                    storageAttention = `Saving to disk is incomplete (${errorName(error)}). ${solcordCount(queuedEvents, "event", undefined, "remain")} queued; Export retries them before writing a file.`;
                     storageReadComplete = false;
                     this.#timelinePersistent = false;
                     updateHealth();

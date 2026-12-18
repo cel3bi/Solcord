@@ -9,6 +9,7 @@ import {TIMELINE_MAX_STORED_EVENTS} from "@common/solcord/timeline-limits";
 import SolcordSwitch from "./switch";
 import ActionButton from "./action-button";
 import {useSolcordWrite} from "./use-action";
+import {solcordCount} from "@common/solcord/plural";
 
 const {useDeferredValue, useState} = React;
 
@@ -115,7 +116,7 @@ function HistoryEntry({entry, conversation, maxVersions, onOpen}: {entry: Timeli
                     <span className="solcord-history-version-label">{versionLabel(version.kind, deleted)}{version.observedAt !== undefined && <> · {time(version.observedAt)}</>}</span>
                     <p>{version.content || <em>Empty text</em>}</p>
                 </li>)}</ol>
-                {versions.length - 1 > earlier.length && <p className="solcord-empty">{versions.length - 1 - earlier.length} older version(s) hidden by the “Versions shown” setting.</p>}
+                {versions.length - 1 > earlier.length && <p className="solcord-empty">{solcordCount(versions.length - 1 - earlier.length, "older version")} hidden by the “Versions shown” setting.</p>}
             </details>}
             {entry.attachments.length > 0 && <ul className="solcord-attachment-metadata" aria-label="Attachment names">{entry.attachments.map((attachment, index) => <li key={`${attachment.name}-${index}`}>{attachment.name}{typeof attachment.size === "number" ? ` · ${bytesLabel(attachment.size)}` : ""}</li>)}</ul>}
             {conversation.kind !== "unknown" && <div className="solcord-history-actions"><ActionButton onClick={() => onOpen(entry)}>Open conversation</ActionButton></div>}
@@ -173,13 +174,13 @@ export default function MessageTimelinePanel() {
         }
         if (!clearOpaqueStores && outcome.requiresOpaqueRecovery) {
             setConfirming("erase-opaque");
-            setStatusMessage(`Erase is incomplete: ${outcome.remaining} encrypted item(s) remain in ${outcome.opaqueStores} store(s) that Solcord cannot match to this account, because the system key that identified them is no longer available. Your visible history was kept so nothing is misreported.`);
+            setStatusMessage(`Erase is incomplete: ${solcordCount(outcome.remaining, "encrypted item", undefined, "remain")} in ${solcordCount(outcome.opaqueStores, "store")} that Solcord cannot match to this account, because the system key that identified them is no longer available. Your visible history was kept so nothing is misreported.`);
             return;
         }
         setConfirming("none");
         setStatusMessage(outcome.status === "unavailable"
             ? "Nothing was erased: Discord has not finished signing in to an account yet. Try again in a moment."
-            : `Erase was not confirmed: ${outcome.remaining} item(s) remain. Your visible history was kept; try again, or restart Discord and retry.`);
+            : `Erase was not confirmed: ${solcordCount(outcome.remaining, "item", undefined, "remain")}. Your visible history was kept; try again, or restart Discord and retry.`);
     };
     const exportHistory = async () => {
         const outcome = await SolcordRuntime.exportTimeline();
