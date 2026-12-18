@@ -5278,7 +5278,8 @@ class SolcordRuntimeStore extends Store {
             if (!channelId || !scopedChannel(channelId) || seededChannels.has(channelId)) return;
             const collection = messageStore?.getMessages?.(channelId);
             const messages = Array.isArray(collection) ? collection : collection?.toArray?.();
-            if (!Array.isArray(messages)) return;
+            // A channel opened before its messages load is seeded when they arrive.
+            if (!Array.isArray(messages) || !messages.length) return;
             seededChannels.add(channelId);
             const events = messages.slice(-250).flatMap(message => {
                 const seed = createFromLoadedMessage(message, channelId);
@@ -5292,11 +5293,13 @@ class SolcordRuntimeStore extends Store {
         const onDelete = (payload: Record<string, unknown>) => handleDispatch("MESSAGE_DELETE", payload);
         const onBulkDelete = (payload: Record<string, unknown>) => handleDispatch("MESSAGE_DELETE_BULK", payload);
 
+        const onMessagesLoaded = () => seedSelectedChannel();
         const subscriptions: Array<[string, (payload: Record<string, unknown>) => void]> = [
             ["MESSAGE_CREATE", onCreate],
             ["MESSAGE_UPDATE", onUpdate],
             ["MESSAGE_DELETE", onDelete],
-            ["MESSAGE_DELETE_BULK", onBulkDelete]
+            ["MESSAGE_DELETE_BULK", onBulkDelete],
+            ["LOAD_MESSAGES_SUCCESS", onMessagesLoaded]
         ];
         if (typeof dispatcher.subscribe === "function" && typeof dispatcher.unsubscribe === "function") {
             for (const [type, callback] of subscriptions) {

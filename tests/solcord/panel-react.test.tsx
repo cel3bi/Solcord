@@ -525,7 +525,7 @@ describe("Message History workspace", () => {
         expect(state.timelinePolicy.serverChannelIds).toEqual([]);
         expect(state.timelinePolicy.content).toBe("text-only");
         const started = host.querySelector(".solcord-history-intro")!.textContent!;
-        expect(started).toContain("On · saving direct messages and group DMs and deleted or edited messages in every server.");
+        expect(started).toContain("On · saving your DMs and group DMs plus deleted or edited messages in every server.");
         expect(started).not.toContain("not available");
     });
 

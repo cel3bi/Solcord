@@ -621,7 +621,7 @@ value: class {
 
     test("applies the configured character warning and timestamp preset reversibly", () => {
         const host = document.createElement("div");
-        host.innerHTML = `<div class="channelTextArea_test"><div role="textbox" contenteditable="true">${"x".repeat(1_500)}</div></div><time datetime="2026-08-29T12:34:56.000Z" title="Discord title">now</time>`;
+        host.innerHTML = `<div class="channelTextArea_test"><div role="textbox" contenteditable="true">${"x".repeat(1_500)}</div></div><div class="message_test"><h3 class="header_test"><span class="timestamp_test timestampInline_test"><time datetime="2026-08-29T12:34:56.000Z" title="Discord title">12:34 PM</time></span></h3></div>`;
         document.body.append(host);
         const scope = new SolcordDisposalScope();
         const controller = new SolcordNativeSuiteController(scope, {CharCounter: true, CompleteTimestamps: true}, {composerPreferences: {counterWarningPercent: 75, timestampFormat: "iso"}});
@@ -639,7 +639,7 @@ value: class {
         scope.dispose();
         expect(host.querySelector("[data-solcord-composer-count]")).toBeNull();
         expect(time.title).toBe("Discord title");
-        expect(time.textContent).toBe("now");
+        expect(time.textContent).toBe("12:34 PM");
         host.remove();
     });
 
@@ -741,14 +741,14 @@ value: class {
 
     test("keeps provider-specific composer work isolated and honors timestamp surface switches", () => {
         const host = document.createElement("div");
-        host.innerHTML = `<div class="message_test"><time datetime="2026-08-29T12:34:56.000Z" title="Discord title">now</time></div>`;
+        host.innerHTML = `<div class="message_test"><h3 class="header_test"><span class="timestamp_test timestampInline_test"><time datetime="2026-08-29T12:34:56.000Z" title="Discord title">12:34 PM</time></span></h3></div>`;
         document.body.append(host);
         const time = host.querySelector<HTMLTimeElement>("time")!;
         const charScope = new SolcordDisposalScope();
         const charOnly = new SolcordNativeSuiteController(charScope, {CharCounter: true}, {});
         charOnly.start();
         expect(time.title).toBe("Discord title");
-        expect(time.textContent).toBe("now");
+        expect(time.textContent).toBe("12:34 PM");
         charOnly.dispose();
         charScope.dispose();
 
@@ -759,7 +759,7 @@ value: class {
         });
         timestampsOff.start();
         expect(time.title).toBe("Discord title");
-        expect(time.textContent).toBe("now");
+        expect(time.textContent).toBe("12:34 PM");
         timestampsOff.dispose();
         timestampScope.dispose();
         host.remove();

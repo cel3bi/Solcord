@@ -1192,15 +1192,24 @@ export class SolcordNativeSuiteController {
         const counterWarningPercent = Math.max(50, Math.min(100, Math.floor(this.#adapter.composerPreferences?.counterWarningPercent ?? 80)));
         const timestampFormat = this.#adapter.composerPreferences?.timestampFormat ?? "full";
         const timestampPreferences = this.#adapter.timestampPreferences ?? {chat: true, embeds: true, markup: true, auditLogs: true, chatTooltips: true, editedTooltips: true, markupTooltips: true};
-        const timestampSurface = (element: HTMLElement): "embed" | "audit" | "edited" | "chat" | "markup" => {
+        const timestampSurface = (element: HTMLElement): "embed" | "audit" | "edited" | "gutter" | "chat" | "markup" => {
             if (element.closest("[class*='embed']")) return "embed";
             if (element.closest("[class*='auditLog'], [class*='audit_log']")) return "audit";
-            if (element.closest("[class*='edited']")) return "edited";
-            if (element.closest("[class*='message']")) return "chat";
+            // Discord draws "(edited)" inside a <time>; its text is a label, not a time.
+            if (element.closest("[class*='edited']") || element.querySelector("[class*='edited']")) return "edited";
+            // The hover time beside grouped messages and compact mode's time column are
+            // sized for Discord's short time; a full date there wraps over the next row.
+            if (element.closest("[class*='timestampVisibleOnHover'], [class*='CompactTimeStamp']")) return "gutter";
+            // The message header (author line) has room for the full date.
+            if (element.closest("h3, [class*='timestampInline']") && element.closest("[class*='message']")) return "chat";
             return "markup";
         };
-        const placeEnabled = (surface: ReturnType<typeof timestampSurface>): boolean => surface === "embed" ? timestampPreferences.embeds : surface === "audit" ? timestampPreferences.auditLogs : surface === "markup" ? timestampPreferences.markup : timestampPreferences.chat;
+        // Only the message header, embeds and audit logs get new text; everywhere else
+        // (edited labels, the gutter, previews and cards) keeps Discord's text and gains the tooltip.
+        const placeEnabled = (surface: ReturnType<typeof timestampSurface>): boolean => surface === "chat" ? timestampPreferences.chat : surface === "embed" ? timestampPreferences.embeds : surface === "audit" ? timestampPreferences.auditLogs : false;
         const tooltipEnabled = (surface: ReturnType<typeof timestampSurface>): boolean => surface === "edited" ? timestampPreferences.editedTooltips : surface === "markup" ? timestampPreferences.markupTooltips : timestampPreferences.chatTooltips;
+        // Popouts, profile panels and the inline message editor have no room for a counter.
+        const composerTakesCounter = (host: HTMLElement): boolean => !host.closest("[class*='inlineContainer'], [role='dialog'], [class*='popout'], [class*='Popout'], [class*='userProfile'], [class*='profilePanel'], [id^='chat-messages-'], [class*='messageListItem']");
         const updateCounter = (counter: HTMLElement, text: string, warning: boolean, overLimit: boolean): void => {
             if (counter.textContent !== text) counter.textContent = text;
             const warningValue = String(warning);
@@ -1213,17 +1222,26 @@ export class SolcordNativeSuiteController {
             if (providers.includes("CharCounter")) {
                 const editors = changedElements<HTMLElement>(roots, "[role='textbox'][contenteditable='true']");
                 for (const editor of editors) {
-                    if (!editor.closest("[class*='channelTextArea']")) continue;
                     const host = editor.closest<HTMLElement>("[class*='channelTextArea']");
                     if (!host) continue;
                     let counter = host.querySelector<HTMLElement>("[data-solcord-composer-count]");
+                    if (!composerTakesCounter(host)) {
+                        counter?.remove();
+                        continue;
+                    }
                     if (!counter) {
                         counter = document.createElement("span");
                         counter.dataset.solcordComposerCount = "true";
                         counter.className = "solcord-composer-count";
                         counter.setAttribute("aria-live", "polite");
-                        host.append(counter);
                     }
+                    // Inside the composer's own button row the count takes its own space
+                    // instead of sitting over the buttons or the box's edge.
+                    const buttons = host.querySelector<HTMLElement>("[class^='buttons_'], [class*=' buttons_']");
+                    const placement = buttons ? "buttons" : "below";
+                    if (counter.dataset.placement !== placement) counter.dataset.placement = placement;
+                    if (buttons && counter.parentElement !== buttons) buttons.prepend(counter);
+                    else if (!buttons && counter.parentElement !== host) host.append(counter);
                     const length = composerCharacterCount(editor);
                     updateCounter(counter, `${length.toLocaleString("en-US")} / 2,000`, length >= 2_000 * (counterWarningPercent / 100), length > 2_000);
                 }
@@ -1272,7 +1290,8 @@ export class SolcordNativeSuiteController {
                     // never replace or remove nodes, so React's own updates and removals still
                     // find the node they created.
                     const textNode = placeEnabled(surface) ? visibleTextNode(element) : undefined;
-                    if (textNode) {
+                    // Only text that already shows a time is replaced, never a label.
+                    if (textNode && /\d/.test(textNode.data)) {
                         decoration.textNode = textNode;
                         decoration.originalText = textNode.data;
                         decoration.renderedText = timestampFormat === "iso"

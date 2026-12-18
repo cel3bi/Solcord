@@ -150,7 +150,7 @@ export class SolcordPrivacyPolicyAdapter {
                 dataClass,
                 state,
                 summary: state === "Protected"
-                    ? `Blocked in ${protectedCount === 1 ? "the one place" : `all ${protectedCount} places`} Solcord knows Discord sends this.`
+                    ? `Blocked in ${protectedCount === 1 ? "the one place" : protectedCount === 2 ? "both places" : `all ${protectedCount} places`} Solcord knows Discord sends this.`
                     : state === "Degraded"
                         ? `Blocked in ${protectedCount} of ${specs.length} known places. A Discord update changed the others, so they are not blocked yet.`
                         : "A Discord update changed how this works, so Solcord could not block it safely and left it alone."

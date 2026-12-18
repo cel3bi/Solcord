@@ -53,7 +53,7 @@ export const SOLCORD_ADDON_GROUPS: readonly SolcordAddonGroup[] = [
         title: "Writing and language",
         summary: "Composer aids that stay visible and user-initiated.",
         addons: [
-            {name: "Translator", label: "Translator", summary: "Translates selected text through a disclosed external provider."},
+            {name: "Translator", label: "Translator", summary: "Translates selected text on this computer, or through a provider you choose."},
             {name: "SplitLargeMessages", label: "Split Large Messages", summary: "Guarded mode previews bounded chunks for manual copy without sending. The community plugin's native multi-send mode remains held."},
             {name: "CharCounter", label: "Character Counter", summary: "Shows composer length before sending."},
             {name: "SpellCheck", label: "Spell Check", summary: "Adds language-aware spelling tools."},

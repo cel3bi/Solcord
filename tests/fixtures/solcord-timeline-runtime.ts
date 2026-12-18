@@ -62,7 +62,7 @@ mediaBudgetBytes: 1_073_741_824,
     };
     const stores: Record<string, unknown> = {
         ChannelStore: {getChannel: (id: string) => options.channels?.[id] ?? {id, type: 1}},
-        MessageStore: {getMessage: (_channelId: string, id: string) => loadedMessages.get(id), getMessages: () => []},
+        MessageStore: {getMessage: (_channelId: string, id: string) => loadedMessages.get(id), getMessages: (channelId: string) => [...loadedMessages.values()].filter(message => message.channel_id === channelId)},
         SelectedChannelStore: {getChannelId: () => "200"},
         UserStore: {getCurrentUser: () => ({id: account}), addChangeListener: (listener: () => void) => userListeners.add(listener), removeChangeListener: (listener: () => void) => userListeners.delete(listener)},
         RelationshipStore: {getRelationshipType: () => 1}

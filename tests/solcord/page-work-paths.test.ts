@@ -27,6 +27,43 @@ afterEach(() => {
     }
 });
 
+describe("Solcord additions fit the space Discord gives them", () => {
+    test("the hover gutter and the (edited) label keep Discord's text; only the message header gets the full date", () => {
+        // Markup as Discord renders it: header time, the grouped-message gutter time, and the "(edited)" label.
+        const root = document.createElement("div");
+        root.innerHTML = `<div class="message_a cozyMessage_a"><div class="contents_a"><h3 class="header_a"><span class="timestamp_a timestampInline_a"><time datetime="2026-12-04T18:22:50.000Z">Today at 12:22 PM</time></span></h3><div class="markup_a messageContent_a">hello<span class="timestamp_a"><time datetime="2026-12-04T18:23:39.000Z"><span class="edited_a">(edited)</span></time></span></div></div></div>
+            <div class="message_a cozyMessage_a"><div class="contents_a"><span class="latin24CompactTimeStamp_a timestamp_a timestampVisibleOnHover_a alt_a"><span><time datetime="2026-12-04T18:23:02.000Z"><i class="separator_a" aria-hidden="true">[</i>12:23 PM<i class="separator_a" aria-hidden="true">]</i></time></span></span></div></div>`;
+        document.body.append(root);
+        const scope = new SolcordDisposalScope();
+        const controller = new SolcordNativeSuiteController(scope, {CompleteTimestamps: true}, {composerPreferences: {counterWarningPercent: 80, timestampFormat: "full"}});
+        owned.push({controller, scope, root});
+        controller.start();
+        const [header, edited, gutter] = [...root.querySelectorAll("time")];
+        expect(header.textContent).toContain("2026");
+        expect(edited.textContent).toBe("(edited)");
+        expect(edited.title).toContain("2026");
+        expect(gutter.textContent).toBe("[12:23 PM]");
+        expect(gutter.title).toContain("2026");
+    });
+
+    test("the character count sits in the composer's button row and stays out of popouts", () => {
+        const root = document.createElement("div");
+        root.innerHTML = `<form><div class="channelTextArea_a"><div class="scrollableContainer_a"><div class="inner_a"><div class="textArea_a"><div role="textbox" contenteditable="true">hello</div></div><div class="buttons_a"><button type="button">Emoji</button></div></div></div></div></form>
+            <div role="dialog"><div class="container_a channelTextArea_a inlineContainer_a"><div class="inner_a"><div role="textbox" contenteditable="true"></div><div class="buttons_a"><button type="button">Emoji</button></div></div></div></div>`;
+        document.body.append(root);
+        const scope = new SolcordDisposalScope();
+        const controller = new SolcordNativeSuiteController(scope, {CharCounter: true}, {});
+        owned.push({controller, scope, root});
+        controller.start();
+        const counters = root.querySelectorAll<HTMLElement>("[data-solcord-composer-count]");
+        expect(counters).toHaveLength(1);
+        expect(counters[0].parentElement?.className).toBe("buttons_a");
+        expect(counters[0].dataset.placement).toBe("buttons");
+        expect(counters[0].textContent).toBe("5 / 2,000");
+        expect(root.querySelector("[role='dialog'] [data-solcord-composer-count]")).toBeNull();
+    });
+});
+
 describe("Solcord page work stays local to what changed", () => {
     test("a speaker change repaints the drawn voice badges without searching the page; a roster change searches again", () => {
         const root = document.createElement("div");

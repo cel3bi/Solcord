@@ -260,7 +260,7 @@ key: method.key,
             validate: method.validate,
 blockedValue: method.blockedValue ?? (() => undefined)
         }))});
-        expect(adapter.start()).toContainEqual({dataClass: "telemetry", state: "Protected", summary: "Blocked in all 2 places Solcord knows Discord sends this."});
+        expect(adapter.start()).toContainEqual({dataClass: "telemetry", state: "Protected", summary: "Blocked in both places Solcord knows Discord sends this."});
         const opaque = new Proxy({}, {get() {throw Error("Do not inspect synthetic event properties");}});
         await analytics.track("SYNTHETIC", opaque).then(value => {expect(value).toBeUndefined();});
         metadata("SYNTHETIC", opaque); await Promise.all(pending);

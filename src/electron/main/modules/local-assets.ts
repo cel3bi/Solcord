@@ -15,8 +15,27 @@ export function resolveLocalAsset(url: string, root: string): string | null {
     return path.join(root, "editor", ...segments);
 }
 
+const SOLCORD_SCHEME = Object.freeze({scheme: "solcord", privileges: Object.freeze({standard: true, secure: true, supportFetchAPI: true, corsEnabled: true})});
+
+/**
+ * Each registerSchemesAsPrivileged call replaces the process's list, and Discord
+ * registers its own schemes after Solcord loads. Later calls keep Solcord's scheme,
+ * as Discord's crash reporter already does for its own.
+ */
+export function keepSolcordSchemePrivileged(target: Pick<typeof protocol, "registerSchemesAsPrivileged">): void {
+    const register = target.registerSchemesAsPrivileged;
+    const withSolcord = (schemes: unknown): Electron.CustomScheme[] => [
+        ...(Array.isArray(schemes) ? schemes as Electron.CustomScheme[] : []).filter(entry => entry?.scheme !== SOLCORD_SCHEME.scheme),
+        SOLCORD_SCHEME as Electron.CustomScheme
+    ];
+    Reflect.apply(register, target, [withSolcord([])]);
+    target.registerSchemesAsPrivileged = new Proxy(register, {
+        apply: (original, thisArgument, args: unknown[]) => Reflect.apply(original, thisArgument, [withSolcord(args[0]), ...args.slice(1)])
+    });
+}
+
 export function registerSolcordLocalAssets(): void {
-    protocol.registerSchemesAsPrivileged([{scheme: "solcord", privileges: {standard: true, secure: true, supportFetchAPI: true, corsEnabled: true}}]);
+    keepSolcordSchemePrivileged(protocol);
     void app.whenReady().then(() => protocol.handle("solcord", async request => {
         try {
             const target = resolveLocalAsset(request.url, __dirname);

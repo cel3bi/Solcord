@@ -22,6 +22,7 @@ import {findSolcordWorkspaces, isSolcordTranslationLanguage, normalizeSolcordMed
 import {isSolcordBuiltInAddon, SOLCORD_CLEAN_ROOM_BUILTIN_ADDONS, solcordBuiltInCapability, solcordNativeSuiteFeatureForAddon, type SolcordProviderMigrationPlan} from "@common/solcord/builtin-addons";
 import {SOLCORD_V2_REPLACEMENT_MANIFEST} from "@common/solcord/v2-replacement-manifest";
 import {presentSolcordChannelGlance, type SolcordChannelGlancePresentation} from "@common/solcord/chat-output";
+import type {SolcordRelationshipConfidence, SolcordRelationshipSource} from "@common/solcord/friend-watch";
 import {scrollSolcordSettingsTarget} from "./scroll-owner";
 import SolcordSwitch from "./switch";
 import PreferenceSlider from "./slider";
@@ -39,6 +40,13 @@ const WORKSPACE_GROUPS: ReadonlyArray<{label: string; ids: SolcordWorkspaceId[];
     {label: "Features", ids: ["privacy", "chat", "history", "voice", "friends"]},
     {label: "System", ids: ["extensions", "recovery"]}
 ];
+
+/** Where a relationship change came from, in plain words. */
+const RELATIONSHIP_ORIGIN: Record<SolcordRelationshipSource, (confidence: SolcordRelationshipConfidence) => string> = {
+    "confirmed-owner-action": () => "Done by you",
+    "observed-store-transition": confidence => confidence === "unknown" ? "Seen in Discord; cause not shown" : "Seen in Discord",
+    "reconciliation": () => "Checked when Discord loaded"
+};
 
 function timestamp(value?: number | string): string {
     if (!value) return "never";
@@ -950,7 +958,7 @@ function PerformanceProfileControls() {
         <div className="solcord-segmented" role="radiogroup" aria-label="Solcord performance profile">
             {(Object.keys(SOLCORD_PERFORMANCE_POLICIES) as SolcordPerformanceProfile[]).map(id => <button key={id} type="button" role="radio" aria-checked={profile === id} onClick={() => setProfile(id)}><strong>{id[0].toUpperCase() + id.slice(1)}</strong><small>{SOLCORD_PERFORMANCE_POLICIES[id].description}</small></button>)}
         </div>
-        <dl className="solcord-facts solcord-policy-facts"><div><dt>Effective motion</dt><dd>{policy.effectiveMotion}</dd></div><div><dt>Performance sampling</dt><dd>no faster than every {policy.sampleSeconds} seconds</dd></div><div><dt>Ambient accents</dt><dd>{policy.ambientEffects ? "available" : "off"}</dd></div><div><dt>Windows reduced motion</dt><dd>{reducedByOs ? "honored" : "not requested"}</dd></div></dl>
+        <dl className="solcord-facts solcord-policy-facts"><div><dt>Effective motion</dt><dd>{policy.effectiveMotion.charAt(0).toUpperCase() + policy.effectiveMotion.slice(1)}</dd></div><div><dt>Performance sampling</dt><dd>No faster than every {policy.sampleSeconds} seconds</dd></div><div><dt>Ambient accents</dt><dd>{policy.ambientEffects ? "Available" : "Off"}</dd></div><div><dt>Windows reduced motion</dt><dd>{reducedByOs ? "Honored" : "Not requested"}</dd></div></dl>
     </Section>;
 }
 
@@ -1468,7 +1476,7 @@ function FriendWatchPanel() {
             </div></details>
             {state.events.length > 0 && <div className="solcord-actions"><ActionButton onClick={async () => setFriendStatus(await SolcordRuntime.exportFriendWatch("json") ? "Friend Watch JSON export downloaded." : "The export could not be written. Try again after Discord finishes signing in.")}>Export JSON</ActionButton><ActionButton onClick={async () => setFriendStatus(await SolcordRuntime.exportFriendWatch("csv") ? "Friend Watch CSV export downloaded." : "The export could not be written. Try again after Discord finishes signing in.")}>Export CSV</ActionButton><ActionButton tone="danger" onClick={async () => {if (window.confirm("Clear this account's local Friend Watch history?")) setFriendStatus(await SolcordRuntime.clearFriendWatch() ? "Friend Watch history was cleared for this account." : "Friend Watch history was not cleared. Try again.");}}>Clear history</ActionButton></div>}
             {friendStatus && <p role="status" className="solcord-import-status">{friendStatus}</p>}
-            <div className="solcord-people-history" aria-label="Friend Watch relationship history">{state.events.slice(-100).reverse().map(event => <article key={event.eventId}><div><strong>{event.transition === "reconciled" ? "Account scope" : event.displayLabel ?? `Local relationship •${(event.subjectKey ?? event.subjectId).slice(-4)}`}</strong><span>{event.label}</span></div><small>{timestamp(event.observedAt)} · {event.source} · {event.confidence}</small></article>)}{!state.events.length && <p className="solcord-empty">No relationship change has been observed yet.</p>}</div>
+            <div className="solcord-people-history" aria-label="Friend Watch relationship history">{state.events.slice(-100).reverse().map(event => <article key={event.eventId}><div><strong>{event.transition === "reconciled" ? "Friends list checked" : event.displayLabel ?? `Local relationship •${(event.subjectKey ?? event.subjectId).slice(-4)}`}</strong><span>{event.transition === "reconciled" ? "Compared with the list Discord loaded" : event.label}</span></div><small>{timestamp(event.observedAt)} · {RELATIONSHIP_ORIGIN[event.source](event.confidence)}</small></article>)}{!state.events.length && <p className="solcord-empty">No relationship change has been observed yet.</p>}</div>
         </>}
     </Section>;
 }

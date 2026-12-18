@@ -8,7 +8,9 @@ import {
     resolveSolcordVoiceChannelReader,
     resolveSolcordVoiceNoteCapture,
     resolveSolcordVoiceStateReader,
-    SOLCORD_VOICE_DEPENDENCIES
+    SOLCORD_DISCORD_VOLUME_CURVE,
+    SOLCORD_VOICE_DEPENDENCIES,
+    solcordVolumeConversionBehaves
 } from "../../src/betterdiscord/modules/solcord/voice-adapter-capabilities";
 
 const observable = {
@@ -68,8 +70,19 @@ describe("Solcord volatile voice adapter capabilities", () => {
     test("bounds local volume and detects action ownership replacement before mutation", () => {
         const applied: Array<[string, number]> = [];
         const module = {setLocalVolume(userId: string, value: number) {applied.push([userId, value]);}};
-        // Without Discord's own unit conversion Solcord does not guess.
-        expect(resolveSolcordLocalVolumeAction(module).state).toBe("unavailable");
+        // Before Discord loads its own conversion, Solcord uses Discord's slider curve.
+        const curveOnly = resolveSolcordLocalVolumeAction(module);
+        expect(curveOnly.state).toBe("available");
+        expect(curveOnly.detail).toContain("Discord's volume curve");
+        curveOnly.value?.apply(USER_A, 50);
+        expect(applied.pop()?.[1]).toBeCloseTo(SOLCORD_DISCORD_VOLUME_CURVE.perceptualToAmplitude(50), 9);
+        // Discord's curve: 2.8 power below 100%, 6 dB per 100 points above; 0 and 100 fixed.
+        expect(SOLCORD_DISCORD_VOLUME_CURVE.perceptualToAmplitude(50)).toBeCloseTo(100 * 0.5 ** 2.8, 9);
+        expect(SOLCORD_DISCORD_VOLUME_CURVE.perceptualToAmplitude(200)).toBeCloseTo(100 * 10 ** 0.3, 9);
+        expect(SOLCORD_DISCORD_VOLUME_CURVE.perceptualToAmplitude(100)).toBe(100);
+        expect(SOLCORD_DISCORD_VOLUME_CURVE.amplitudeToPerceptual(0)).toBe(0);
+        for (const percent of [1, 25, 50, 99, 100, 150, 200]) expect(SOLCORD_DISCORD_VOLUME_CURVE.amplitudeToPerceptual(SOLCORD_DISCORD_VOLUME_CURVE.perceptualToAmplitude(percent))).toBeCloseTo(percent, 9);
+        expect(solcordVolumeConversionBehaves(SOLCORD_DISCORD_VOLUME_CURVE)).toBeTrue();
         // A stand-in for Discord's slider conversion: the stored amplitude differs from the shown percentage.
         // A conversion shaped like Discord's (-50 dB at 0, unity at 100, +6 dB at 200).
         const perceptualToAmplitude = (value: number) => value === 0 ? 0 : 100 * 10 ** ((value > 100 ? (value - 100) / 100 * 6 : value - 100) / 20 * (value > 100 ? 1 : 0.5));
@@ -78,8 +91,10 @@ describe("Solcord volatile voice adapter capabilities", () => {
             const decibels = 20 * Math.log10(value / 100);
             return decibels > 0 ? 100 + decibels / 6 * 100 : 100 + decibels * 2;
         };
-        // Something with the same maths in its source but a different meaning is rejected.
-        expect(resolveSolcordLocalVolumeAction(module, {perceptualToAmplitude: (value: number) => value * 2, amplitudeToPerceptual: (value: number) => value / 2}).state).toBe("unavailable");
+        // Something with the same maths in its source but a different meaning is rejected for the curve.
+        const lookAlike = resolveSolcordLocalVolumeAction(module, {perceptualToAmplitude: (value: number) => value * 2, amplitudeToPerceptual: (value: number) => value / 2});
+        lookAlike.value?.apply(USER_A, 150);
+        expect(applied.pop()?.[1]).toBeCloseTo(SOLCORD_DISCORD_VOLUME_CURVE.perceptualToAmplitude(150), 9);
         const capability = resolveSolcordLocalVolumeAction(module, {perceptualToAmplitude, amplitudeToPerceptual}, {getLocalVolume: userId => userId === USER_A ? perceptualToAmplitude(150) : 100});
         expect(capability.state).toBe("available");
         capability.value?.apply(USER_A, 175);

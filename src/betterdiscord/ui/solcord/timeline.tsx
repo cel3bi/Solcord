@@ -55,8 +55,8 @@ function bytesLabel(bytes: number): string {
 function scopeLabel(policy: SolcordTimelinePolicy): string {
     const servers = policy.scope === "selected-channels" ? policy.serverChannelIds.length : 0;
     const added = servers ? `${servers} server channel${servers === 1 ? "" : "s"} you added` : "";
-    if (!policy.serverChanges) return `direct messages and group DMs${added ? ` plus ${added}` : ""}`;
-    return `direct messages and group DMs${added ? `, ${added},` : ""} and deleted or edited messages in every server`;
+    if (!policy.serverChanges) return `your DMs and group DMs${added ? ` plus ${added}` : ""}`;
+    return `your DMs and group DMs${added ? `, ${added},` : ""} plus deleted or edited messages in every server`;
 }
 
 type StorageState = "off" | "starting" | "encrypted" | "session-choice" | "memory-fallback" | "attention";

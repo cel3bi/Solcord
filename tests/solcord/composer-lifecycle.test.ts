@@ -19,10 +19,10 @@ function start(addons: Record<string, boolean>) {
 
 function timestamp() {
     const root = document.createElement("article");
-    root.innerHTML = `<time datetime="2026-09-02T12:00:00Z" title="Original tooltip"><span>12:00 PM</span></time>`;
+    root.innerHTML = `<div class="message_test"><h3 class="header_test"><span class="timestamp_test timestampInline_test"><time datetime="2026-09-02T12:00:00Z" title="Original tooltip"><span>12:00 PM</span></time></span></h3></div>`;
     document.body.append(root);
     roots.push(root);
-    return {root, time: root.querySelector("time")!, label: root.querySelector("span")!};
+    return {root, time: root.querySelector("time")!, label: root.querySelector<HTMLElement>("time > span")!};
 }
 
 afterEach(() => {
@@ -59,7 +59,7 @@ describe("Composer Toolkit ownership", () => {
             const {root} = timestamp();
             start({CompleteTimestamps: true});
             const later = document.createElement("li");
-            later.innerHTML = `<time datetime="2026-09-04T08:30:00Z"><span>8:30 AM</span></time>`;
+            later.innerHTML = `<div class="message_test"><h3 class="header_test"><span class="timestampInline_test"><time datetime="2026-09-04T08:30:00Z"><span>8:30 AM</span></time></span></h3></div>`;
             root.append(later);
             await settle();
             await settle();

@@ -109,6 +109,19 @@ describe("Message History capture", () => {
         finally {fixture.dispose();}
     });
 
+    test("a DM opened before its messages load is saved once they arrive", async () => {
+        const fixture = createTimelineRuntimeFixture({interceptors: true});
+        try {
+            await fixture.start();
+            await fixture.settle();
+            expect(fixture.journal.status().records).toBe(0);
+            fixture.load(message("540", "200", "arrived with the history"));
+            fixture.dispatchLikeDiscord("LOAD_MESSAGES_SUCCESS", {channelId: "200"});
+            expect(fixture.journal.snapshot().find(record => record.messageId === "540")?.content).toBe("arrived with the history");
+        }
+        finally {fixture.dispose();}
+    });
+
     test("server changes are skipped when that setting is off, and the interceptor leaves with the feature", async () => {
         const fixture = createTimelineRuntimeFixture({interceptors: true, channels: {300: SERVER}, policy: {serverChanges: false}});
         await fixture.start();

@@ -6,7 +6,7 @@ let receive: any;
 const electron = {app: {whenReady: async () => {}}, protocol: {}, net: {}, session: {defaultSession: {webRequest: {onBeforeRequest() {}, onHeadersReceived: (_filter: unknown, callback: unknown) => {receive = callback;}}}}};
 mock.module("electron", () => ({"default": electron, ...electron}));
 const {default: CSP, localAssetCsp} = await import("../../src/electron/main/modules/csp");
-const {resolveLocalAsset} = await import("../../src/electron/main/modules/local-assets");
+const {keepSolcordSchemePrivileged, resolveLocalAsset} = await import("../../src/electron/main/modules/local-assets");
 
 test("the stylesheet font resolves to an exact packaged asset allowed by the scoped CSP", () => {
     const repo = path.resolve(import.meta.dir, "../..");
@@ -37,4 +37,17 @@ test("CSP keeps unrelated and embedded policies byte-identical", async () => {
     }
     const changed = localAssetCsp("default-src 'self'; script-src 'self'; report-uri /csp");
     expect(changed).toContain("script-src 'self' solcord:"); expect(changed).toContain("report-uri /csp"); expect(changed).not.toContain("unsafe-eval");
+});
+
+test("Solcord's scheme stays privileged when Discord registers its own schemes later", () => {
+    // Electron keeps only the latest list, as Discord's own startup does after Solcord loads.
+    let registered: Array<{scheme: string;}> = [];
+    const target = {registerSchemesAsPrivileged(schemes: Array<{scheme: string;}>) {registered = schemes;}};
+    keepSolcordSchemePrivileged(target as never);
+    expect(registered.map(entry => entry.scheme)).toEqual(["solcord"]);
+    target.registerSchemesAsPrivileged([{scheme: "disclip"}]);
+    expect(registered.map(entry => entry.scheme)).toEqual(["disclip", "solcord"]);
+    target.registerSchemesAsPrivileged([{scheme: "sentry-ipc"}, {scheme: "solcord"}]);
+    expect(registered.map(entry => entry.scheme)).toEqual(["sentry-ipc", "solcord"]);
+    expect((registered[1] as unknown as {privileges: {supportFetchAPI: boolean;};}).privileges.supportFetchAPI).toBeTrue();
 });

@@ -197,23 +197,42 @@ export function solcordVolumeConversionBehaves(conversion: SolcordVolumeConversi
 }
 
 /**
- * Volumes are the percentages Discord's own slider shows. Discord stores an amplitude,
- * so every value goes through Discord's own conversion; without it Solcord does not
- * guess the units and the action stays unavailable.
+ * Discord's slider curve between the percentage it shows and the amplitude it stores:
+ * a 2.8 power curve below 100% and 6 dB per 100 points above it. Discord loads its own
+ * copy only when one of its volume sliders first opens, so Solcord carries the same
+ * curve and prefers Discord's functions whenever they are loaded and behave.
  */
-export function resolveSolcordLocalVolumeAction(module: SolcordLocalVolumeModule | undefined, conversion?: SolcordVolumeConversion, store?: SolcordLocalVolumeStore): SolcordVoiceCapability<{apply(userId: string, volumePercent: number): void; currentPercent(userId: string): number | undefined; validateOwnership(): boolean;}> {
+export const SOLCORD_DISCORD_VOLUME_CURVE: Required<SolcordVolumeConversion> = Object.freeze({
+    amplitudeToPerceptual(amplitude: number): number {
+        if (amplitude === 0) return 0;
+        const ratio = amplitude / 100;
+        return (ratio < 1 ? Math.pow(ratio, 1 / 2.8) : 20 * Math.log10(ratio) / 6 + 1) * 100;
+    },
+    perceptualToAmplitude(perceptual: number): number {
+        if (perceptual === 0) return 0;
+        const ratio = perceptual / 100;
+        return (ratio < 1 ? Math.pow(ratio, 2.8) : Math.pow(10, (ratio - 1) * 6 / 20)) * 100;
+    }
+});
+
+/**
+ * Volumes are the percentages Discord's own slider shows. Discord stores an amplitude,
+ * so every value goes through Discord's conversion when it is loaded, or the same curve.
+ */
+export function resolveSolcordLocalVolumeAction(module: SolcordLocalVolumeModule | undefined, discordConversion?: SolcordVolumeConversion, store?: SolcordLocalVolumeStore): SolcordVoiceCapability<{apply(userId: string, volumePercent: number): void; currentPercent(userId: string): number | undefined; validateOwnership(): boolean;}> {
     const action = module?.setLocalVolume;
     if (!module || typeof action !== "function") {
         return {state: "unavailable", detail: "Discord did not expose the reviewed local-volume action."};
     }
-    const toAmplitude = conversion?.perceptualToAmplitude;
-    const toPercent = conversion?.amplitudeToPerceptual;
-    if (typeof toAmplitude !== "function" || typeof toPercent !== "function" || !solcordVolumeConversionBehaves(conversion!)) {
-        return {state: "unavailable", detail: "Discord's volume conversion was not found, so Solcord will not guess its units."};
-    }
+    const discordBehaves = typeof discordConversion?.perceptualToAmplitude === "function"
+        && typeof discordConversion.amplitudeToPerceptual === "function"
+        && solcordVolumeConversionBehaves(discordConversion);
+    const conversion: SolcordVolumeConversion = discordBehaves ? discordConversion! : SOLCORD_DISCORD_VOLUME_CURVE;
+    const toAmplitude = conversion.perceptualToAmplitude!;
+    const toPercent = conversion.amplitudeToPerceptual!;
     return {
         state: "available",
-        detail: "The local-volume action is structurally validated; it becomes Ready after one user-reviewed change succeeds.",
+        detail: `The local-volume action is structurally validated and converts through ${discordBehaves ? "Discord's own volume functions" : "Discord's volume curve"}; it becomes Ready after one user-reviewed change succeeds.`,
         value: {
             validateOwnership: () => module.setLocalVolume === action,
             currentPercent: userId => {
